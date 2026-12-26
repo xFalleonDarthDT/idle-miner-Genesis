@@ -1,0 +1,6 @@
+{
+  "name": "Apex Drift",
+  "description": "Реалистичная 3D дрифт-игра с открытым миром, мультиплеером, видом от первого лица, физикой разрушений, глубоким тюнингом и редактором ливрей.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

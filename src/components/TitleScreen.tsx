@@ -1,0 +1,106 @@
+import { Play } from 'lucide-react';
+import backdropUrl from '../assets/images/tycoon_valley_backdrop_1798313297556.jpg';
+import emblemUrl from '../assets/images/tycoon_emblem_coin_1798313300371.jpg';
+import { formatMoney } from '../tycoon/economy';
+
+interface TitleScreenProps {
+  hasSave: boolean;
+  savedCash: number;
+  savedStars: number;
+  onStart: () => void;
+}
+
+export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleScreenProps) {
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-hidden bg-[#14171c]">
+      {/* Illustrated World Backdrop */}
+      <img
+        src={backdropUrl}
+        alt="Индустриальная долина"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
+      />
+      {/* Left-third negative-space contrast scrim */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111419]/96 via-[#111419]/75 to-transparent"
+      />
+
+      <div className="relative z-10 flex flex-1 items-center px-6 py-10 md:px-14">
+        <div className="max-w-lg space-y-6">
+          <div className="flex items-center gap-4">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-amber-400/40 bg-[#181c23] shadow-lg">
+              <img
+                src={emblemUrl}
+                alt="Эмблема Мега Завода"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            </div>
+
+            <svg
+              viewBox="0 0 360 88"
+              className="w-[min(320px,68vw)]"
+              role="img"
+              aria-label="Мега Завод — Idle Tycoon"
+            >
+              <polygon points="0,12 12,12 6,72 0,72" fill="#f59e0b" />
+              <text
+                x="22"
+                y="44"
+                fill="#ffffff"
+                fontFamily="'Outfit', sans-serif"
+                fontSize="38"
+                fontWeight="800"
+                letterSpacing="1"
+              >
+                МЕГА ЗАВОД
+              </text>
+              <text
+                x="22"
+                y="72"
+                fill="#fbbf24"
+                fontFamily="'JetBrains Mono', monospace"
+                fontSize="16"
+                fontWeight="700"
+                letterSpacing="2.5"
+              >
+                IDLE TYCOON
+              </text>
+            </svg>
+          </div>
+
+          <p className="max-w-md text-sm leading-relaxed text-stone-300 md:text-base">
+            Добывайте золотую руду, запускайте конвейеры, нанимайте инженеров и превратите маленький карьер в автоматизированную промышленную империю.
+          </p>
+
+          {hasSave && (
+            <div className="flex items-center gap-3 text-xs font-mono-num text-stone-300">
+              <span>Сохранение: {formatMoney(savedCash)}</span>
+              <span aria-hidden="true">·</span>
+              <span>Престиж ★ {savedStars}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              data-start="true"
+              onClick={onStart}
+              className="flex min-h-[48px] items-center gap-2.5 rounded-lg bg-amber-500 px-8 py-3 font-display text-base font-bold text-[#0f1318] shadow-lg transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              <span>{hasSave ? 'Продолжить империю' : 'Начать игру'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <footer className="relative z-10 px-6 pb-5 md:px-14">
+        <p className="text-xs font-medium text-stone-400">
+          Клик по цехам — ускорение и доход · Enter — старт · M — звук · P — пауза
+        </p>
+      </footer>
+    </div>
+  );
+}

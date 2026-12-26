@@ -14,8 +14,50 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-[#0b132b] text-stone-100 overflow-hidden select-none" data-state="title">
+  <body class="bg-[#0b132b] text-stone-100 overflow-hidden select-none" style="background-color:#0b132b;color:#f5f5f4;margin:0;" data-state="title">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        var redirected = false;
+        window.__megaFactoryFallback = function () {
+          if (redirected || window.__MEGA_FACTORY_BOOTED__) return;
+          if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
+          var rawEntry = document.querySelector('script[src="/src/main.tsx"]');
+          if (!rawEntry) return;
+          redirected = true;
+          fetch('./docs/index.html')
+            .then(function (res) {
+              return res.ok ? res.text() : '';
+            })
+            .then(function (html) {
+              if (html && html.indexOf('./assets/') !== -1) {
+                window.location.replace('./docs/' + window.location.search + window.location.hash);
+              } else {
+                showHelp();
+              }
+            })
+            .catch(showHelp);
+        };
+        function showHelp() {
+          var root = document.getElementById('root');
+          if (!root || root.hasChildNodes()) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;text-align:center;">' +
+            '<div style="max-width:440px;background:#131c31;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:24px;">' +
+            '<h1 style="margin:0 0 8px;font-size:20px;color:#fbbf24;">Запуск Мега Завода</h1>' +
+            '<p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#cbd5e1;">GitHub Pages открыл исходный index.html вместо собранной версии. Нажмите кнопку ниже или выберите папку <b>/docs</b> в настройках GitHub Pages.</p>' +
+            '<a href="./docs/" style="display:inline-block;background:#f59e0b;color:#0b132b;font-weight:700;padding:10px 18px;border-radius:10px;text-decoration:none;">Открыть игру</a>' +
+            '</div></div>';
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+          setTimeout(function () {
+            if (!window.__MEGA_FACTORY_BOOTED__ && document.querySelector('script[src="/src/main.tsx"]')) {
+              window.__megaFactoryFallback();
+            }
+          }, 2200);
+        });
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx" onerror="window.__megaFactoryFallback && window.__megaFactoryFallback()"></script>
   </body>
 </html>

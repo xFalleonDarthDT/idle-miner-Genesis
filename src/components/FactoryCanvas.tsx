@@ -218,8 +218,13 @@ export function FactoryCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    let cacheKey = '';
+
     const loadImg = (src: string): HTMLImageElement => {
       const img = new Image();
+      img.onload = () => {
+        cacheKey = '';
+      };
       img.src = src;
       return img;
     };
@@ -229,16 +234,15 @@ export function FactoryCanvas({
     const iridescentImg = loadImg(iridescentUrl);
     const foundryImg = loadImg(foundryUrl);
 
-    let concretePattern: CanvasPattern | null = null;
-    let quarryPattern: CanvasPattern | null = null;
-    let iridescentPattern: CanvasPattern | null = null;
-    let foundryPattern: CanvasPattern | null = null;
+    let concreteTile: HTMLCanvasElement | null = null;
+    let quarryTile: HTMLCanvasElement | null = null;
+    let iridescentTile: HTMLCanvasElement | null = null;
+    let foundryTile: HTMLCanvasElement | null = null;
 
     const bgCache = document.createElement('canvas');
     const bgCacheCtx = bgCache.getContext('2d');
-    let cacheKey = '';
 
-    const buildScaledPattern = (img: HTMLImageElement, targetSize: number): CanvasPattern | null => {
+    const buildTileCanvas = (img: HTMLImageElement, targetSize: number): HTMLCanvasElement | null => {
       if (!img.complete || img.naturalWidth === 0) return null;
       const off = document.createElement('canvas');
       off.width = targetSize;
@@ -246,14 +250,32 @@ export function FactoryCanvas({
       const octx = off.getContext('2d');
       if (!octx) return null;
       octx.drawImage(img, 0, 0, targetSize, targetSize);
-      return ctx.createPattern(off, 'repeat');
+      return off;
     };
 
-    const pickPattern = (kind: string): CanvasPattern | null => {
-      if (kind === 'iridescent') return iridescentPattern || concretePattern;
-      if (kind === 'foundry') return foundryPattern || quarryPattern;
-      if (kind === 'quarry') return quarryPattern || iridescentPattern;
-      return concretePattern || iridescentPattern;
+    const pickTile = (kind: string): HTMLCanvasElement | null => {
+      if (kind === 'iridescent') return iridescentTile || concreteTile;
+      if (kind === 'foundry') return foundryTile || quarryTile;
+      if (kind === 'quarry') return quarryTile || iridescentTile;
+      return concreteTile || iridescentTile;
+    };
+
+    const drawTiledTexture = (
+      targetCtx: CanvasRenderingContext2D,
+      tile: HTMLCanvasElement,
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+    ) => {
+      const tw = tile.width;
+      const th = tile.height;
+      if (tw <= 0 || th <= 0) return;
+      for (let py = y; py < y + height; py += th) {
+        for (let px = x; px < x + width; px += tw) {
+          targetCtx.drawImage(tile, px, py, tw, th);
+        }
+      }
     };
 
     const rebuildStaticBackdrop = (s: TycoonSaveState, quality: GraphicsQuality) => {
@@ -335,7 +357,7 @@ export function FactoryCanvas({
         bgCacheCtx.rect(0, fy, floorAreaW, floorH);
         bgCacheCtx.clip();
 
-        const pat = pickPattern(def.textureKind);
+        const tile = pickTile(def.textureKind);
 
         if (!prog?.unlocked) {
           // Colorful iridescent blueprint (zero flat gray!)
@@ -346,10 +368,9 @@ export function FactoryCanvas({
           bgCacheCtx.fillStyle = bpGrad;
           bgCacheCtx.fillRect(0, fy, floorAreaW, floorH);
 
-          if (pat && quality !== 'low') {
-            bgCacheCtx.globalAlpha = 0.2;
-            bgCacheCtx.fillStyle = pat;
-            bgCacheCtx.fillRect(0, fy, floorAreaW, floorH);
+          if (tile && quality !== 'low') {
+            bgCacheCtx.globalAlpha = 0.28;
+            drawTiledTexture(bgCacheCtx, tile, 0, fy, floorAreaW, floorH);
             bgCacheCtx.globalAlpha = 1;
           }
 
@@ -367,9 +388,8 @@ export function FactoryCanvas({
           bgCacheCtx.fillRect(0, fy + floorH - 2, floorAreaW, 2);
         } else {
           // Unlocked Workspace Textured Interior
-          if (pat) {
-            bgCacheCtx.fillStyle = pat;
-            bgCacheCtx.fillRect(0, fy, floorAreaW, floorH);
+          if (tile) {
+            drawTiledTexture(bgCacheCtx, tile, 0, fy, floorAreaW, floorH);
           } else {
             const fb = bgCacheCtx.createLinearGradient(0, fy, floorAreaW, fy + floorH);
             fb.addColorStop(0, '#101d38');
@@ -512,20 +532,20 @@ export function FactoryCanvas({
       lastTs = now;
       animTime += rawDt;
 
-      if (!concretePattern && concreteImg.complete && concreteImg.naturalWidth > 0) {
-        concretePattern = buildScaledPattern(concreteImg, 128);
+      if (!concreteTile && concreteImg.complete && concreteImg.naturalWidth > 0) {
+        concreteTile = buildTileCanvas(concreteImg, 128);
         cacheKey = '';
       }
-      if (!quarryPattern && quarryImg.complete && quarryImg.naturalWidth > 0) {
-        quarryPattern = buildScaledPattern(quarryImg, 128);
+      if (!quarryTile && quarryImg.complete && quarryImg.naturalWidth > 0) {
+        quarryTile = buildTileCanvas(quarryImg, 128);
         cacheKey = '';
       }
-      if (!iridescentPattern && iridescentImg.complete && iridescentImg.naturalWidth > 0) {
-        iridescentPattern = buildScaledPattern(iridescentImg, 144);
+      if (!iridescentTile && iridescentImg.complete && iridescentImg.naturalWidth > 0) {
+        iridescentTile = buildTileCanvas(iridescentImg, 144);
         cacheKey = '';
       }
-      if (!foundryPattern && foundryImg.complete && foundryImg.naturalWidth > 0) {
-        foundryPattern = buildScaledPattern(foundryImg, 144);
+      if (!foundryTile && foundryImg.complete && foundryImg.naturalWidth > 0) {
+        foundryTile = buildTileCanvas(foundryImg, 144);
         cacheKey = '';
       }
 
@@ -537,7 +557,7 @@ export function FactoryCanvas({
       const isRealistic = quality === 'realistic';
 
       const unlockedMask = STATIONS.map((st) => (s.stations[st.id]?.unlocked ? '1' : '0')).join('');
-      const nextKey = `${w}x${worldH}:${quality}:${unlockedMask}:${bgImg.complete ? 1 : 0}:${concretePattern ? 1 : 0}:${quarryPattern ? 1 : 0}:${iridescentPattern ? 1 : 0}:${foundryPattern ? 1 : 0}`;
+      const nextKey = `${w}x${worldH}:${quality}:${unlockedMask}:${bgImg.complete && bgImg.naturalWidth > 0 ? 1 : 0}:${concreteTile ? 1 : 0}:${quarryTile ? 1 : 0}:${iridescentTile ? 1 : 0}:${foundryTile ? 1 : 0}`;
       if (nextKey !== cacheKey) {
         rebuildStaticBackdrop(s, quality);
         cacheKey = nextKey;

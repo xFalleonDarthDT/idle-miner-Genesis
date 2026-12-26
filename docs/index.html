@@ -4,17 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0b132b" />
-    <title>Мега Завод — Idle Tycoon V3.0</title>
-    <meta name="description" content="Мега Завод V3.0: 12 авто-цехов, графика Реалистичный, Рубиновый Чёрный Рынок, живой Рейтинг, Почта и обмен заводами." />
-    <meta property="og:title" content="Мега Завод — Idle Tycoon V3.0" />
-    <meta property="og:description" content="12 автоматических цехов, Рубиновый Чёрный Рынок, живой Рейтинг, Почта и продажа заводов за Рубины." />
+    <title>Мега Завод 4D — Idle Tycoon V4.0</title>
+    <meta name="description" content="Мега Завод V4.0: 3D/4D-модели цехов, Реалистичный свет, Хакерский и живые фоны, Рубиновый Чёрный Рынок, Рейтинг, Почта и торговля заводами." />
+    <meta property="og:title" content="Мега Завод 4D — Idle Tycoon V4.0" />
+    <meta property="og:description" content="3D/4D-модели цехов, Реалистичный свет, живые события, Рубиновый Рынок и продажа заводов за Рубины." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-    <script type="module" crossorigin src="./assets/index-BTCEl6mY.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C-NrvI-5.css">
+    <script type="module" crossorigin src="./assets/index-4hBCq3Ci.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-B6rUv7gP.css">
   </head>
   <body class="bg-[#0b132b] text-stone-100 overflow-hidden select-none" style="background-color:#0b132b;color:#f5f5f4;margin:0;" data-state="title">
     <div id="root"></div>
@@ -27,7 +27,7 @@
           var rawEntry = document.querySelector('script[src="/src/main.tsx"]');
           if (!rawEntry) return;
           redirected = true;
-          fetch('./docs/index.html')
+          fetch('./docs/index.html', { cache: 'no-store' })
             .then(function (res) {
               return res.ok ? res.text() : '';
             })

@@ -20,8 +20,10 @@ import {
 } from 'lucide-react';
 import {
   buildFactorySnapshot,
+  formatCompactNumber,
   formatDuration,
   formatMoney,
+  formatRubies,
   type TycoonSaveState,
 } from '../tycoon/economy';
 import {
@@ -430,7 +432,7 @@ export function SocialHubModal({
                                 <span>·</span>
                                 <span>Уровней: {p.totalLevels}</span>
                                 <span>·</span>
-                                <span>★ {p.prestigeStars}</span>
+                                <span>★ {formatCompactNumber(p.prestigeStars)}</span>
                               </div>
                             </div>
                           </div>
@@ -446,7 +448,7 @@ export function SocialHubModal({
                                   {formatMoney(p.lifetimeCash)}
                                 </div>
                               )}
-                              <div className="text-[11px] text-rose-300">♦ {p.rubies} Руб.</div>
+                              <div className="text-[11px] text-rose-300">♦ {formatRubies(p.rubies)} Руб.</div>
                             </div>
 
                             {!isMe && !isFriend && (
@@ -661,7 +663,7 @@ export function SocialHubModal({
                               <ArrowLeftRight className="h-3.5 w-3.5" /> Обмен и Права
                             </span>
                             <span className="font-mono-num text-xs font-bold text-rose-300">
-                              ♦ {state.rubies} Руб.
+                              ♦ {formatRubies(state.rubies)} Руб.
                             </span>
                           </div>
 
@@ -707,11 +709,11 @@ export function SocialHubModal({
                                   ? 'Продажа всего завода'
                                   : 'Обмен заводами + доплата'}
                               </div>
-                              {activeOffer.sellerSnapshot && (
+                                {activeOffer.sellerSnapshot && (
                                 <div className="text-[11px] font-mono-num text-white/90 space-y-0.5">
                                   <div>Цехов открыто: {activeOffer.sellerSnapshot.unlockedCount}/12</div>
                                   <div>Сумма уровней: {activeOffer.sellerSnapshot.totalLevels}</div>
-                                  <div>Престиж: ★ {activeOffer.sellerSnapshot.prestigeStars}</div>
+                                  <div>Престиж: ★ {formatCompactNumber(activeOffer.sellerSnapshot.prestigeStars)}</div>
                                 </div>
                               )}
                               <div className="font-mono-num text-sm font-extrabold text-rose-300">
@@ -757,7 +759,7 @@ export function SocialHubModal({
                                 Продать / обменять ваш завод
                               </div>
                               <div className="text-[11px] font-mono-num text-cyan-200/80">
-                                Ваш завод: {mySnapshot.unlockedCount}/12 цехов · {mySnapshot.totalLevels} ур. · ★ {mySnapshot.prestigeStars}
+                                Ваш завод: {mySnapshot.unlockedCount}/12 цехов · {mySnapshot.totalLevels} ур. · ★ {formatCompactNumber(mySnapshot.prestigeStars)}
                               </div>
                               <div className="grid grid-cols-2 gap-1">
                                 <button

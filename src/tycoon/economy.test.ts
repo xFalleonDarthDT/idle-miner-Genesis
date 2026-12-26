@@ -14,12 +14,16 @@ import {
   calcPendingPrestigeStars,
   calcUpgradeCost,
   createInitialSaveState,
+  formatCompactNumber,
   formatDuration,
   formatMoney,
+  formatMultiplier,
+  formatRubies,
   getGlobalCashMultiplier,
   getMilestoneMultiplier,
   getStationEffectiveCycleSeconds,
   getTotalAutoIncomePerSec,
+  getTycoonRank,
   openLuckyCrate,
   performPrestigeReset,
   stepTycoonSimulation,
@@ -32,11 +36,17 @@ test('V3.0 has 12 unique workshops across floors 0..11', () => {
   assert.equal(STATIONS[11].id, 'singularity');
 });
 
-test('formatMoney and formatDuration format small, large, and multi-hour values cleanly', () => {
+test('formatMoney, compact numbers, multipliers, rubies and duration format cleanly', () => {
   assert.equal(formatMoney(0), '0 ₽');
   assert.equal(formatMoney(450), '450 ₽');
   assert.equal(formatMoney(1250), '1.25K ₽');
   assert.equal(formatMoney(25_400_000), '25.4M ₽');
+  assert.equal(formatCompactNumber(1_540_000), '1.54M');
+  assert.equal(formatMultiplier(1.25), '1.25');
+  assert.equal(formatMultiplier(312_500), '313K');
+  assert.equal(formatRubies(0), '0');
+  assert.equal(formatRubies(0.03), '0.030');
+  assert.equal(formatRubies(2), '2');
   assert.equal(formatDuration(45), '45с');
   assert.equal(formatDuration(3665), '1ч 01м');
 });
@@ -99,7 +109,7 @@ test('offline earnings require >15s away and scale with unlocked stations', () =
   assert.equal(away.secondsAway, 120);
 });
 
-test('prestige grants stars and rare Ruby while keeping rubyUpgrades across reset', () => {
+test('prestige grants stars and 0.030 Ruby while keeping rubyUpgrades across reset', () => {
   const state = createInitialSaveState(1000);
   state.lifetimeCash = 400_000;
   state.rubyUpgrades = ['cheat_x10_profit'];
@@ -110,8 +120,10 @@ test('prestige grants stars and rare Ruby while keeping rubyUpgrades across rese
   assert.equal(next.cash, 0);
   assert.equal(next.stations.quarry.level, 1);
   assert.equal(next.gems, 20);
-  assert.equal(next.rubies, 1);
+  assert.equal(next.rubies, 0.03);
+  assert.equal(formatRubies(next.rubies), '0.030');
   assert.deepEqual(next.rubyUpgrades, ['cheat_x10_profit']);
+  assert.ok(getTycoonRank(next).tier >= 0);
 });
 
 test('Ruby cheat upgrades multiply global profit, speed, and auto-upgrade', () => {

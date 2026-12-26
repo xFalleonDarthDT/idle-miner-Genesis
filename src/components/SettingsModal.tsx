@@ -8,22 +8,29 @@ import {
   LogOut,
   Maximize2,
   Minimize2,
+  Palette,
   RefreshCw,
   Sparkles,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import type { GraphicsQuality } from '../tycoon/economy';
+import {
+  THEME_BACKGROUNDS,
+  type GraphicsQuality,
+  type ThemeBackgroundId,
+} from '../tycoon/economy';
 
 interface SettingsModalProps {
   open: boolean;
   graphicsQuality: GraphicsQuality;
+  themeBg: ThemeBackgroundId;
   muted: boolean;
   user: User | null;
   cloudBusy: boolean;
   cloudNote: string | null;
   onChangeGraphics: (q: GraphicsQuality) => void;
+  onChangeThemeBg: (t: ThemeBackgroundId) => void;
   onToggleMute: () => void;
   onSignInGoogle: () => void;
   onSignOutGoogle: () => void;
@@ -34,24 +41,26 @@ interface SettingsModalProps {
 }
 
 const QUALITY_OPTIONS: { id: GraphicsQuality; label: string; desc: string }[] = [
-  { id: 'low', label: 'Низкая', desc: 'Максимум FPS, минимальная графика' },
-  { id: 'medium', label: 'Средняя', desc: 'Текстуры цехов, лампы и скан-линии' },
-  { id: 'ultra', label: 'Ультра', desc: 'Переливы неона, облака, искры и свечение' },
+  { id: 'low', label: 'Низкая', desc: 'Максимум FPS, минимальные эффекты' },
+  { id: 'medium', label: 'Средняя', desc: '3D-текстуры цехов и стабильный PBR-свет' },
+  { id: 'ultra', label: 'Ультра', desc: 'Неоновые прожекторы, блики и живой 4D-тессеракт' },
   {
     id: 'realistic',
     label: 'Реалистичный',
-    desc: 'Объёмный свет прожекторов, тени под техникой и зеркальные блики металла',
+    desc: 'Полный PBR-свет, динамические тени, отражения металла, объёмные лучи и стекло',
   },
 ];
 
 export function SettingsModal({
   open,
   graphicsQuality,
+  themeBg,
   muted,
   user,
   cloudBusy,
   cloudNote,
   onChangeGraphics,
+  onChangeThemeBg,
   onToggleMute,
   onSignInGoogle,
   onSignOutGoogle,
@@ -78,17 +87,19 @@ export function SettingsModal({
     }
   };
 
+  const activeTheme = THEME_BACKGROUNDS.find((t) => t.id === themeBg) ?? THEME_BACKGROUNDS[0];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
-        className="workspace-iridescent w-full max-w-lg rounded-xl border border-cyan-400/25 p-5 shadow-2xl shadow-cyan-950/50"
+        className="workspace-iridescent tycoon-scroll max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl border border-cyan-400/25 p-5 shadow-2xl shadow-cyan-950/50"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 id="settings-title" className="font-display text-xl font-bold text-white">
-            Настройки и Облако · V3.0
+            Настройки, Фоны и Облако · V4.0
           </h2>
           <button
             type="button"
@@ -104,7 +115,7 @@ export function SettingsModal({
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-200">
             <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-            <span>Графика завода</span>
+            <span>Графика 3D / 4D завода</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-lg border border-cyan-400/25 bg-[#0c1324] p-1">
             {QUALITY_OPTIONS.map((opt) => {
@@ -131,6 +142,40 @@ export function SettingsModal({
           <p className="text-xs text-cyan-200/80">
             {QUALITY_OPTIONS.find((o) => o.id === graphicsQuality)?.desc}
           </p>
+        </div>
+
+        {/* Animated & Classic Background Themes */}
+        <div className="mt-4 space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
+            <Palette className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Фон игры (Анимированный и Обычный)</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-lg border border-cyan-400/25 bg-[#0c1324] p-1.5">
+            {THEME_BACKGROUNDS.map((tb) => {
+              const active = themeBg === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  type="button"
+                  data-testid={`theme-bg-${tb.id}`}
+                  onClick={() => onChangeThemeBg(tb.id)}
+                  className={`flex min-h-[38px] items-center justify-between gap-1 rounded-md px-2.5 py-1.5 text-left text-[11px] font-bold ${
+                    active
+                      ? tb.id === 'hacker'
+                        ? 'bg-emerald-500 text-[#031109] border-b-2 border-emerald-900'
+                        : 'bg-gradient-to-r from-cyan-400 to-sky-500 text-[#061321] border-b-2 border-sky-900'
+                      : 'bg-white/5 text-cyan-100 hover:bg-white/12 hover:text-white'
+                  }`}
+                >
+                  <span className="truncate">{tb.label}</span>
+                  <span className="text-[9px] opacity-75 shrink-0">
+                    {tb.category === 'animated' ? 'LIVE' : 'STD'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-emerald-200/80">{activeTheme.desc}</p>
         </div>
 
         {/* Screen & Audio & Local Backup */}

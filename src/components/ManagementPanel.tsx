@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  PRESTIGE_RUBY_REWARD,
   QUESTS,
   RUBY_CHEATS,
   STATIONS,
@@ -22,14 +23,18 @@ import {
   calcMaxAffordable,
   calcPendingPrestigeStars,
   calcUpgradeCost,
+  formatCompactNumber,
   formatDuration,
   formatMoney,
+  formatMultiplier,
+  formatRubies,
   getMilestoneMultiplier,
   getNextMilestone,
   getPrestigeMultiplier,
   getStationDiscount,
   getStationEffectiveCycleSeconds,
   getStationIncomePerSec,
+  getTycoonRank,
   type BuyMode,
   type CrateOutcome,
   type TycoonSaveState,
@@ -81,6 +86,7 @@ export function ManagementPanel({
   }).length;
 
   const pendingStars = calcPendingPrestigeStars(state.lifetimeCash, state.prestigeStars);
+  const rankInfo = getTycoonRank(state);
   const now = Date.now();
   const freeCrateReady = now >= state.nextFreeCrateAt;
   const freeCrateWaitSec = Math.max(0, Math.ceil((state.nextFreeCrateAt - now) / 1000));
@@ -109,9 +115,9 @@ export function ManagementPanel({
             {
               id: 'prestige',
               label: 'Престиж',
-              badge: pendingStars > 0 ? pendingStars : 0,
+              badge: pendingStars > 0 ? formatCompactNumber(pendingStars) : undefined,
             },
-          ] as { id: PanelTab; label: string; badge?: number }[]
+          ] as { id: PanelTab; label: string; badge?: string | number }[]
         ).map((item) => {
           const active = tab === item.id;
           return (
@@ -149,6 +155,22 @@ export function ManagementPanel({
       <div className="tycoon-scroll flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
         {tab === 'stations' && (
           <div className="space-y-3">
+            {/* Tycoon Rank Progression Card */}
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-cyan-400/30 bg-gradient-to-r from-cyan-500/15 via-[#131e3b] to-fuchsia-500/15 px-3 py-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-200 truncate">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                  <span>Ранг: {rankInfo.title}</span>
+                </div>
+                <div className="text-[11px] text-cyan-100/75 truncate">
+                  След. цель: {rankInfo.nextHint}
+                </div>
+              </div>
+              <span className="shrink-0 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-1 font-mono-num text-[11px] font-extrabold text-emerald-300">
+                +{rankInfo.bonusPercent}% доход
+              </span>
+            </div>
+
             {STATIONS.map((def, idx) => {
               const prog = state.stations[def.id];
               const cardBg = {
@@ -405,7 +427,7 @@ export function ManagementPanel({
                   <span>Рубиновый Чёрный Рынок (Чит-бусты)</span>
                 </div>
                 <span className="font-mono-num text-xs font-extrabold text-rose-300">
-                  ♦ {state.rubies} Руб.
+                  ♦ {formatRubies(state.rubies)} Руб.
                 </span>
               </div>
               <p className="text-[11px] text-rose-100/80">
@@ -660,10 +682,10 @@ export function ManagementPanel({
                 <Award className="h-6 w-6 text-amber-400 shrink-0" />
                 <div>
                   <h3 className="font-display text-base font-bold text-white">
-                    Реинвест империи (Престиж V3.0)
+                    Реинвест империи (Престиж V4.0)
                   </h3>
                   <p className="text-xs text-cyan-100/85">
-                    Обнулите цеха и монеты, чтобы получить Звёзды Престижа (+25% за ★), +10 💎 и редкий ♦ Рубин для Чёрного Рынка!
+                    Обнулите цеха и монеты, чтобы получить Звёзды Престижа (+25% за ★), +10 💎 и +{formatRubies(PRESTIGE_RUBY_REWARD)} ♦ Рубина для Чёрного Рынка!
                   </p>
                 </div>
               </div>
@@ -671,14 +693,14 @@ export function ManagementPanel({
               <div className="grid grid-cols-2 gap-3 border-y border-white/10 py-3 font-mono-num">
                 <div>
                   <div className="text-[11px] text-cyan-200/80">Ваши звёзды</div>
-                  <div className="text-lg font-bold text-white">
-                    ★ {state.prestigeStars} (x{getPrestigeMultiplier(state.prestigeStars).toFixed(2)})
+                  <div className="text-base sm:text-lg font-bold text-white truncate">
+                    ★ {formatCompactNumber(state.prestigeStars)} (x{formatMultiplier(getPrestigeMultiplier(state.prestigeStars))})
                   </div>
                 </div>
                 <div>
                   <div className="text-[11px] text-cyan-200/80">Награда сейчас</div>
-                  <div className="text-lg font-bold text-amber-400">
-                    +{pendingStars} ★ · +{pendingStars >= 5 ? 2 : pendingStars >= 1 ? 1 : 0} ♦
+                  <div className="text-base sm:text-lg font-bold text-amber-400 truncate">
+                    +{formatCompactNumber(pendingStars)} ★ · +{pendingStars >= 1 ? formatRubies(PRESTIGE_RUBY_REWARD) : '0'} ♦
                   </div>
                 </div>
               </div>
@@ -689,7 +711,7 @@ export function ManagementPanel({
 
               {pendingStars <= 0 ? (
                 <div className="rounded-lg border border-amber-500/35 bg-amber-500/12 px-3 py-2.5 text-xs text-amber-200">
-                  Заработайте минимум 100K ₽ за карьеру, чтобы получить первую звезду престижа и Рубин.
+                  Заработайте минимум 100K ₽ за карьеру, чтобы получить первую звезду престижа и +{formatRubies(PRESTIGE_RUBY_REWARD)} ♦.
                 </div>
               ) : !confirmPrestige ? (
                 <button
@@ -698,7 +720,7 @@ export function ManagementPanel({
                   className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-amber-200/80 border-b-[3px] border-b-amber-800 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 px-4 py-2.5 text-sm font-extrabold text-[#0f1318] shadow-lg shadow-amber-500/25 hover:brightness-110 active:translate-y-[1px]"
                 >
                   <ArrowUpCircle className="h-4 w-4" />
-                  Перезапустить за +{pendingStars} ★ и Рубин ♦
+                  Перезапустить за +{formatCompactNumber(pendingStars)} ★ и +{formatRubies(PRESTIGE_RUBY_REWARD)} ♦
                 </button>
               ) : (
                 <div className="flex gap-2">
@@ -710,7 +732,7 @@ export function ManagementPanel({
                     }}
                     className="min-h-[44px] flex-1 rounded-lg border border-emerald-200/70 border-b-[3px] border-b-emerald-900 bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-2.5 text-xs font-extrabold text-[#051610] hover:brightness-110"
                   >
-                    Подтвердить (+{pendingStars} ★, +10 💎, +{pendingStars >= 5 ? 2 : 1} ♦)
+                    Подтвердить (+{formatCompactNumber(pendingStars)} ★, +10 💎, +{formatRubies(PRESTIGE_RUBY_REWARD)} ♦)
                   </button>
                   <button
                     type="button"

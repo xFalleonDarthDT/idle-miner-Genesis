@@ -1,5 +1,81 @@
 export type BuyMode = 1 | 10 | 100 | 'max';
 export type GraphicsQuality = 'low' | 'medium' | 'ultra' | 'realistic';
+export type ThemeBackgroundId =
+  | 'iridescent'
+  | 'hacker'
+  | 'cosmos'
+  | 'cyber_synth'
+  | 'lava_forge'
+  | 'classic_dark'
+  | 'industrial_steel';
+
+export interface ThemeBackgroundDef {
+  id: ThemeBackgroundId;
+  label: string;
+  category: 'animated' | 'classic';
+  desc: string;
+  fogHex: number;
+  skyHex: number;
+}
+
+export const THEME_BACKGROUNDS: ThemeBackgroundDef[] = [
+  {
+    id: 'iridescent',
+    label: 'Переливной неон',
+    category: 'animated',
+    desc: 'Фирменный переливающийся градиент неона',
+    fogHex: 0x0b132b,
+    skyHex: 0x101c3a,
+  },
+  {
+    id: 'hacker',
+    label: 'Хакерский (Матрица)',
+    category: 'animated',
+    desc: 'Живой поток падающих зелёных цифр и кода',
+    fogHex: 0x031109,
+    skyHex: 0x04180d,
+  },
+  {
+    id: 'cosmos',
+    label: 'Космос 4D',
+    category: 'animated',
+    desc: 'Анимированные звёзды и туманность галактики',
+    fogHex: 0x06081a,
+    skyHex: 0x0b0e28,
+  },
+  {
+    id: 'cyber_synth',
+    label: 'Кибер-Синтвейв',
+    category: 'animated',
+    desc: 'Движущаяся неоновая сетка и закат',
+    fogHex: 0x170826,
+    skyHex: 0x240b38,
+  },
+  {
+    id: 'lava_forge',
+    label: 'Огненная Кузница',
+    category: 'animated',
+    desc: 'Живые искры угля и жар плавильни',
+    fogHex: 0x1c0a07,
+    skyHex: 0x2b100a,
+  },
+  {
+    id: 'classic_dark',
+    label: 'Обычный Тёмный',
+    category: 'classic',
+    desc: 'Спокойный графитовый фон без лишних эффектов',
+    fogHex: 0x11151c,
+    skyHex: 0x171c26,
+  },
+  {
+    id: 'industrial_steel',
+    label: 'Обычный Стальной',
+    category: 'classic',
+    desc: 'Классический холодный индустриальный металл',
+    fogHex: 0x1b2430,
+    skyHex: 0x253140,
+  },
+];
 
 export type StationTextureKind = 'quarry' | 'concrete' | 'iridescent' | 'foundry';
 export type ManagerAvatarId =
@@ -615,18 +691,49 @@ export function createInitialSaveState(now = Date.now()): TycoonSaveState {
   };
 }
 
-export function formatMoney(value: number): string {
-  if (!Number.isFinite(value) || value < 0) return '0 ₽';
-  if (value < 1000) return `${Math.floor(value)} ₽`;
-  const suffixes = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+const COMPACT_SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd'];
+
+export function formatCompactNumber(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  if (value < 1000) return String(Math.floor(value));
   let idx = 0;
   let scaled = value;
-  while (scaled >= 1000 && idx < suffixes.length - 1) {
+  while (scaled >= 1000 && idx < COMPACT_SUFFIXES.length - 1) {
     scaled /= 1000;
     idx += 1;
   }
   const decimals = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
-  return `${scaled.toFixed(decimals)}${suffixes[idx]} ₽`;
+  return `${scaled.toFixed(decimals)}${COMPACT_SUFFIXES[idx]}`;
+}
+
+export function formatMultiplier(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '1.00';
+  if (value < 1000) return value.toFixed(2);
+  let idx = 0;
+  let scaled = value;
+  while (scaled >= 1000 && idx < COMPACT_SUFFIXES.length - 1) {
+    scaled /= 1000;
+    idx += 1;
+  }
+  const decimals = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+  return `${scaled.toFixed(decimals)}${COMPACT_SUFFIXES[idx]}`;
+}
+
+export function formatRubies(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  const rounded = Math.round(value * 1000) / 1000;
+  if (rounded === 0) return '0';
+  if (rounded >= 1000) return formatCompactNumber(rounded);
+  if (Math.abs(rounded - Math.round(rounded)) < 0.0005) {
+    return String(Math.round(rounded));
+  }
+  return rounded.toFixed(3);
+}
+
+export function formatMoney(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0 ₽';
+  if (value < 1000) return `${Math.floor(value)} ₽`;
+  return `${formatCompactNumber(value)} ₽`;
 }
 
 export function formatDuration(seconds: number): string {
@@ -636,6 +743,34 @@ export function formatDuration(seconds: number): string {
   const rem = s % 60;
   if (h > 0) return `${h}ч ${String(m).padStart(2, '0')}м`;
   return m > 0 ? `${m}м ${String(rem).padStart(2, '0')}с` : `${rem}с`;
+}
+
+export interface TycoonRankInfo {
+  title: string;
+  tier: number;
+  bonusPercent: number;
+  nextHint: string;
+}
+
+export function getTycoonRank(state: TycoonSaveState): TycoonRankInfo {
+  const unlocked = Object.values(state.stations).filter((s) => s.unlocked).length;
+  const stars = state.prestigeStars;
+  if (unlocked >= 12 || stars >= 5000) {
+    return { title: 'Повелитель 4D-Сингулярности', tier: 5, bonusPercent: 100, nextHint: 'Максимальный ранг!' };
+  }
+  if (unlocked >= 9 || stars >= 500) {
+    return { title: 'Кибер-Барон', tier: 4, bonusPercent: 60, nextHint: '12 цехов или 5K ★' };
+  }
+  if (unlocked >= 6 || stars >= 50) {
+    return { title: 'Архи-Магнат', tier: 3, bonusPercent: 35, nextHint: '9 цехов или 500 ★' };
+  }
+  if (unlocked >= 4 || stars >= 5) {
+    return { title: 'Директор Завода', tier: 2, bonusPercent: 20, nextHint: '6 цехов или 50 ★' };
+  }
+  if (unlocked >= 2 || (state.stations.quarry?.level ?? 1) >= 15) {
+    return { title: 'Инженер Смены', tier: 1, bonusPercent: 10, nextHint: '4 цеха или 5 ★' };
+  }
+  return { title: 'Стажёр', tier: 0, bonusPercent: 0, nextHint: 'Открой 2-й цех или ур. 15' };
 }
 
 export function getMilestoneMultiplier(level: number): number {
@@ -725,8 +860,75 @@ export function getRubySpeedMultiplier(state: TycoonSaveState): number {
   return mult;
 }
 
+export function roundRubies(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.round(value * 1000) / 1000;
+}
+
+export type FactoryEventKind = 'ruby_meteor' | 'core_overheat' | 'gold_vein' | 'quantum_surge';
+
+export interface ActiveFactoryEvent {
+  id: string;
+  kind: FactoryEventKind;
+  title: string;
+  subtitle: string;
+  clicksDone: number;
+  clicksRequired: number;
+  expiresAt: number;
+}
+
+export function rollFactoryLiveEvent(now = Date.now(), seed = Math.random()): ActiveFactoryEvent {
+  const id = `ev_${now}_${Math.floor(seed * 10000)}`;
+  if (seed < 0.30) {
+    return {
+      id,
+      kind: 'ruby_meteor',
+      title: 'Метеорит Рубинов 4D!',
+      subtitle: 'Тапай, чтобы расколоть и забрать ♦',
+      clicksDone: 0,
+      clicksRequired: 6,
+      expiresAt: now + 14_000,
+    };
+  }
+  if (seed < 0.58) {
+    return {
+      id,
+      kind: 'core_overheat',
+      title: 'Стабилизация 4D-Ядра!',
+      subtitle: 'Ускорение x2 + Кристаллы 💎',
+      clicksDone: 0,
+      clicksRequired: 5,
+      expiresAt: now + 13_000,
+    };
+  }
+  if (seed < 0.82) {
+    return {
+      id,
+      kind: 'gold_vein',
+      title: 'Квантовая Золотая Жила!',
+      subtitle: 'Мощный выброс монет и +3 💎',
+      clicksDone: 0,
+      clicksRequired: 1,
+      expiresAt: now + 12_000,
+    };
+  }
+  return {
+    id,
+    kind: 'quantum_surge',
+    title: 'Импульс 4-го измерения!',
+    subtitle: '+0.015 ♦ и заряд Лихорадки x5',
+    clicksDone: 0,
+    clicksRequired: 3,
+    expiresAt: now + 13_000,
+  };
+}
+
 export function getGlobalCashMultiplier(state: TycoonSaveState): number {
-  let mult = getPrestigeMultiplier(state.prestigeStars) * getRubyProfitMultiplier(state);
+  const rank = getTycoonRank(state);
+  let mult =
+    getPrestigeMultiplier(state.prestigeStars) *
+    getRubyProfitMultiplier(state) *
+    (1 + rank.bonusPercent / 100);
   for (const uid of state.purchasedUpgrades) {
     const upg = UPGRADES.find((u) => u.id === uid);
     if (upg && upg.target === 'all') {
@@ -937,15 +1139,16 @@ export function calcOfflineEarnings(state: TycoonSaveState, now = Date.now()): {
   return { secondsAway: Math.floor(elapsedSec), earned };
 }
 
+export const PRESTIGE_RUBY_REWARD = 0.03;
+
 export function performPrestigeReset(state: TycoonSaveState, now = Date.now()): TycoonSaveState {
   const gainedStars = calcPendingPrestigeStars(state.lifetimeCash, state.prestigeStars);
   if (gainedStars <= 0) return state;
   const fresh = createInitialSaveState(now);
-  const rubyReward = gainedStars >= 5 ? 2 : 1;
   return {
     ...fresh,
     gems: state.gems + 10,
-    rubies: state.rubies + rubyReward,
+    rubies: Math.round((state.rubies + PRESTIGE_RUBY_REWARD) * 1000) / 1000,
     prestigeStars: state.prestigeStars + gainedStars,
     lifetimeCash: state.lifetimeCash,
     playTimeSeconds: state.playTimeSeconds,
@@ -1050,7 +1253,7 @@ export function openLuckyCrate(
       detail: `+${rubyDrop} ♦`,
       next: {
         ...baseNext,
-        rubies: baseNext.rubies + rubyDrop,
+        rubies: roundRubies(baseNext.rubies + rubyDrop),
       },
     };
   }
@@ -1140,7 +1343,7 @@ export function applyFactorySnapshotToState(
   }
   return {
     ...target,
-    rubies: Math.max(0, target.rubies + rubyDelta),
+    rubies: Math.round(Math.max(0, target.rubies + rubyDelta) * 1000) / 1000,
     prestigeStars: Math.max(target.prestigeStars, snapshot.prestigeStars),
     purchasedUpgrades: Array.from(new Set(snapshot.purchasedUpgrades)).slice(0, 48),
     stations: nextStations,

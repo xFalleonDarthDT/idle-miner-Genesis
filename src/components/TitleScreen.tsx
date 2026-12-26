@@ -1,7 +1,7 @@
 import { Play } from 'lucide-react';
 import backdropUrl from '../assets/images/tycoon_valley_backdrop_1798313297556.jpg';
 import emblemUrl from '../assets/images/tycoon_emblem_coin_1798313300371.jpg';
-import { formatMoney } from '../tycoon/economy';
+import { formatCompactNumber, formatMoney } from '../tycoon/economy';
 
 interface TitleScreenProps {
   hasSave: boolean;
@@ -42,7 +42,7 @@ export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleSc
               viewBox="0 0 380 88"
               className="w-[min(340px,70vw)]"
               role="img"
-              aria-label="Мега Завод V3.0 — Idle Tycoon"
+              aria-label="Мега Завод 4D — Idle Tycoon V4.0"
             >
               <polygon points="0,12 12,12 6,72 0,72" fill="#f59e0b" />
               <text
@@ -65,20 +65,20 @@ export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleSc
                 fontWeight="800"
                 letterSpacing="2"
               >
-                IDLE TYCOON · V3.0
+                4D TYCOON · V4.0
               </text>
             </svg>
           </div>
 
           <p className="max-w-md text-sm leading-relaxed text-sky-100 md:text-base">
-            12 полностью автоматических цехов, графика «Реалистичный», Рубиновый Чёрный Рынок читов, живой Рейтинг, Почта и продажа заводов игрокам!
+            Реальные 3D и 4D-модели цехов, графика «Реалистичный», живые фоны (Матрица, Космос), живые события с метеоритами, Рубиновый Рынок и торговля с игроками!
           </p>
 
           {hasSave && (
             <div className="flex items-center gap-3 text-xs font-mono-num text-amber-200">
               <span>Сохранение: {formatMoney(savedCash)}</span>
               <span aria-hidden="true">·</span>
-              <span>Престиж ★ {savedStars}</span>
+              <span>Престиж ★ {formatCompactNumber(savedStars)}</span>
             </div>
           )}
 

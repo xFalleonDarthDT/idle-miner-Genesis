@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Coins, Play, RotateCcw, Sparkles } from 'lucide-react';
-import { formatDuration, formatMoney } from '../tycoon/economy';
+import { formatCompactNumber, formatDuration, formatMoney } from '../tycoon/economy';
 
 interface OfflineModalProps {
   open: boolean;
@@ -105,8 +105,8 @@ export function PauseModal({
           </div>
           <div>
             <div className="text-[11px] text-stone-400">Клики · ★</div>
-            <div className="text-sm font-bold text-emerald-400">
-              {totalClicks} · ★{prestigeStars}
+            <div className="text-sm font-bold text-emerald-400 truncate">
+              {formatCompactNumber(totalClicks)} · ★{formatCompactNumber(prestigeStars)}
             </div>
           </div>
         </div>

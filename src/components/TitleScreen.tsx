@@ -12,7 +12,7 @@ interface TitleScreenProps {
 
 export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleScreenProps) {
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-hidden bg-[#14171c]">
+    <div className="fixed inset-0 z-30 flex flex-col justify-between overflow-hidden bg-[#0b132b]">
       {/* Illustrated World Backdrop */}
       <img
         src={backdropUrl}
@@ -20,16 +20,16 @@ export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleSc
         referrerPolicy="no-referrer"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
       />
-      {/* Left-third negative-space contrast scrim */}
+      {/* Iridescent Negative-Space Scrim */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111419]/96 via-[#111419]/75 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0b132b]/96 via-[#161032]/82 to-transparent"
       />
 
       <div className="relative z-10 flex flex-1 items-center px-6 py-10 md:px-14">
         <div className="max-w-lg space-y-6">
           <div className="flex items-center gap-4">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-amber-400/40 bg-[#181c23] shadow-lg">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-amber-400/70 bg-[#121a30] shadow-lg shadow-amber-500/25">
               <img
                 src={emblemUrl}
                 alt="Эмблема Мега Завода"
@@ -39,10 +39,10 @@ export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleSc
             </div>
 
             <svg
-              viewBox="0 0 360 88"
-              className="w-[min(320px,68vw)]"
+              viewBox="0 0 380 88"
+              className="w-[min(340px,70vw)]"
               role="img"
-              aria-label="Мега Завод — Idle Tycoon"
+              aria-label="Мега Завод V3.0 — Idle Tycoon"
             >
               <polygon points="0,12 12,12 6,72 0,72" fill="#f59e0b" />
               <text
@@ -59,23 +59,23 @@ export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleSc
               <text
                 x="22"
                 y="72"
-                fill="#fbbf24"
+                fill="#67e8f9"
                 fontFamily="'JetBrains Mono', monospace"
-                fontSize="16"
-                fontWeight="700"
-                letterSpacing="2.5"
+                fontSize="15"
+                fontWeight="800"
+                letterSpacing="2"
               >
-                IDLE TYCOON
+                IDLE TYCOON · V3.0
               </text>
             </svg>
           </div>
 
-          <p className="max-w-md text-sm leading-relaxed text-stone-300 md:text-base">
-            Добывайте золотую руду, запускайте конвейеры, нанимайте инженеров и превратите маленький карьер в автоматизированную промышленную империю.
+          <p className="max-w-md text-sm leading-relaxed text-sky-100 md:text-base">
+            12 полностью автоматических цехов, графика «Реалистичный», Рубиновый Чёрный Рынок читов, живой Рейтинг, Почта и продажа заводов игрокам!
           </p>
 
           {hasSave && (
-            <div className="flex items-center gap-3 text-xs font-mono-num text-stone-300">
+            <div className="flex items-center gap-3 text-xs font-mono-num text-amber-200">
               <span>Сохранение: {formatMoney(savedCash)}</span>
               <span aria-hidden="true">·</span>
               <span>Престиж ★ {savedStars}</span>
@@ -87,7 +87,7 @@ export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleSc
               type="button"
               data-start="true"
               onClick={onStart}
-              className="flex min-h-[48px] items-center gap-2.5 rounded-lg bg-amber-500 px-8 py-3 font-display text-base font-bold text-[#0f1318] shadow-lg transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-white"
+              className="flex min-h-[48px] items-center gap-2.5 rounded-lg border border-amber-200/80 border-b-[3px] border-b-amber-800 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 px-8 py-3 font-display text-base font-extrabold text-[#0f1318] shadow-lg shadow-amber-500/25 hover:brightness-110 active:translate-y-[1px] focus-visible:outline-2 focus-visible:outline-white"
             >
               <Play className="h-4 w-4 fill-current" />
               <span>{hasSave ? 'Продолжить империю' : 'Начать игру'}</span>
@@ -97,8 +97,8 @@ export function TitleScreen({ hasSave, savedCash, savedStars, onStart }: TitleSc
       </div>
 
       <footer className="relative z-10 px-6 pb-5 md:px-14">
-        <p className="text-xs font-medium text-stone-400">
-          Клик по цехам — ускорение и доход · Enter — старт · M — звук · P — пауза
+        <p className="text-xs font-medium text-cyan-200/80">
+          Авто-производство 24/7 · Ловите золотых дронов за Рубинами · Enter — старт · M — звук
         </p>
       </footer>
     </div>

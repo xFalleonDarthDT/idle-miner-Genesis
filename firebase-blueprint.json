@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "PlayerSave": {
+      "title": "PlayerSave",
+      "description": "Cloud save state for a player's Mega Factory V3.0 Idle Tycoon empire.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the save owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cash": { "type": "number", "description": "Current spendable cash balance." },
+        "lifetimeCash": { "type": "number", "description": "Total career cash earned." },
+        "gems": { "type": "number", "description": "Crystal currency balance." },
+        "rubies": { "type": "number", "description": "Rare Ruby currency balance for Cheat Shop & player factory trades." },
+        "prestigeStars": { "type": "number", "description": "Accumulated prestige stars." },
+        "totalClicks": { "type": "number", "description": "Total drone/boost interactions." },
+        "playTimeSeconds": { "type": "number", "description": "Active play time in seconds." },
+        "adBoostRemaining": { "type": "number", "description": "Seconds remaining on 2x overdrive." },
+        "feverEnergy": { "type": "number", "description": "Plasma fever gauge charge (0-100)." },
+        "feverRemaining": { "type": "number", "description": "Seconds remaining on Mega Fever x5." },
+        "cratesOpened": { "type": "number", "description": "Total lucky crates opened." },
+        "nextFreeCrateAt": { "type": "number", "description": "Epoch ms when the next free lucky crate unlocks." },
+        "autoUpgradeEnabled": { "type": "boolean", "description": "Whether the Ruby Cheat Auto-Upgrader is toggled active." },
+        "purchasedUpgrades": { "type": "array", "description": "IDs of purchased factory tech upgrades." },
+        "rubyUpgrades": { "type": "array", "description": "IDs of purchased Ruby Cheat Shop upgrades." },
+        "claimedQuests": { "type": "array", "description": "IDs of claimed crystal quests." },
+        "stations": { "type": "object", "description": "Map of 12 workshop station progress objects keyed by station ID." },
+        "lastSavedAt": { "type": "number", "description": "Client timestamp in ms for offline earnings math." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last-updated timestamp." }
+      },
+      "required": [
+        "ownerId",
+        "cash",
+        "lifetimeCash",
+        "gems",
+        "rubies",
+        "prestigeStars",
+        "totalClicks",
+        "playTimeSeconds",
+        "adBoostRemaining",
+        "feverEnergy",
+        "feverRemaining",
+        "cratesOpened",
+        "nextFreeCrateAt",
+        "autoUpgradeEnabled",
+        "purchasedUpgrades",
+        "rubyUpgrades",
+        "claimedQuests",
+        "stations",
+        "lastSavedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicPlayerProfile": {
+      "title": "PublicPlayerProfile",
+      "description": "Public non-PII player leaderboard entry, online status, and sellable factory snapshot.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 48 },
+        "isPublic": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "lastSeenMs": { "type": "number" },
+        "cash": { "type": "number" },
+        "lifetimeCash": { "type": "number" },
+        "rubies": { "type": "number" },
+        "playTimeSeconds": { "type": "number" },
+        "prestigeStars": { "type": "number" },
+        "unlockedCount": { "type": "number" },
+        "totalLevels": { "type": "number" },
+        "factorySnapshot": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "isPublic",
+        "isOnline",
+        "lastSeenMs",
+        "cash",
+        "lifetimeCash",
+        "rubies",
+        "playTimeSeconds",
+        "prestigeStars",
+        "unlockedCount",
+        "totalLevels",
+        "factorySnapshot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MailMessage": {
+      "title": "MailMessage",
+      "description": "In-game player mail item supporting friend requests, letters, and factory trade notices.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "maxLength": 48 },
+        "toUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toName": { "type": "string", "maxLength": 48 },
+        "type": { "type": "string", "enum": ["friend_request", "letter", "trade_notice"] },
+        "subject": { "type": "string", "maxLength": 100 },
+        "body": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["unread", "read", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fromUid",
+        "fromName",
+        "toUid",
+        "toName",
+        "type",
+        "subject",
+        "body",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Accepted friendship channel between two players holding co-op factory rights and Ruby factory trade/swap offers.",
+      "type": "object",
+      "properties": {
+        "userA": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userB": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameA": { "type": "string", "maxLength": 48 },
+        "nameB": { "type": "string", "maxLength": 48 },
+        "rightsAtoB": { "type": "boolean" },
+        "rightsBtoA": { "type": "boolean" },
+        "tradeOffer": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userA",
+        "userB",
+        "nameA",
+        "nameB",
+        "rightsAtoB",
+        "rightsBtoA",
+        "tradeOffer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time text message inside an accepted friendship channel.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "maxLength": 48 },
+        "text": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/saves/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerSave" },
+      "description": "Private cloud save document per authenticated player UID."
+    },
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PublicPlayerProfile" },
+      "description": "Public leaderboard & online status document per player (zero PII)."
+    },
+    "/mail/{mailId}": {
+      "schema": { "$ref": "#/entities/MailMessage" },
+      "description": "In-game player mail and friend requests."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Accepted friendships with factory rights and Ruby factory trade offers."
+    },
+    "/friendships/{pairId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages between accepted friends."
+    }
+  }
+}

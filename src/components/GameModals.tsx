@@ -132,7 +132,7 @@ export function PauseModal({
             }}
             className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-emerald-300/60 border-b-[3px] border-b-emerald-900 bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-2.5 text-xs font-extrabold text-[#051610] hover:brightness-110"
           >
-            <span>Настройки, Графика и index.html</span>
+            <span>Настройки, Графика и Облако</span>
           </button>
 
           {!confirmReset ? (

@@ -1,0 +1,465 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonNegNum(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isBoundedStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    function isValidStationMap(stations) {
+      return stations is map
+        && stations.keys().hasOnly([
+          'quarry',
+          'crusher',
+          'smelter',
+          'assembly',
+          'logistics',
+          'reactor',
+          'cryo',
+          'plasma',
+          'nanoforge',
+          'gravport',
+          'orbital',
+          'singularity'
+        ]);
+    }
+
+    function isValidFactorySnapshot(snap) {
+      return snap is map
+        && snap.keys().hasAll([
+          'stations',
+          'purchasedUpgrades',
+          'prestigeStars',
+          'unlockedCount',
+          'totalLevels',
+          'rubyValuation'
+        ])
+        && snap.keys().hasOnly([
+          'stations',
+          'purchasedUpgrades',
+          'prestigeStars',
+          'unlockedCount',
+          'totalLevels',
+          'rubyValuation'
+        ])
+        && isValidStationMap(snap.stations)
+        && isStringList(snap.purchasedUpgrades, 48)
+        && isNonNegNum(snap.prestigeStars)
+        && isNonNegNum(snap.unlockedCount)
+        && isNonNegNum(snap.totalLevels)
+        && isNonNegNum(snap.rubyValuation);
+    }
+
+    function isValidPlayerSave(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'cash',
+          'lifetimeCash',
+          'gems',
+          'rubies',
+          'prestigeStars',
+          'totalClicks',
+          'playTimeSeconds',
+          'adBoostRemaining',
+          'feverEnergy',
+          'feverRemaining',
+          'cratesOpened',
+          'nextFreeCrateAt',
+          'autoUpgradeEnabled',
+          'purchasedUpgrades',
+          'rubyUpgrades',
+          'claimedQuests',
+          'stations',
+          'lastSavedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'cash',
+          'lifetimeCash',
+          'gems',
+          'rubies',
+          'prestigeStars',
+          'totalClicks',
+          'playTimeSeconds',
+          'adBoostRemaining',
+          'feverEnergy',
+          'feverRemaining',
+          'cratesOpened',
+          'nextFreeCrateAt',
+          'autoUpgradeEnabled',
+          'purchasedUpgrades',
+          'rubyUpgrades',
+          'claimedQuests',
+          'stations',
+          'lastSavedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isNonNegNum(data.cash)
+        && isNonNegNum(data.lifetimeCash)
+        && isNonNegNum(data.gems)
+        && isNonNegNum(data.rubies)
+        && isNonNegNum(data.prestigeStars)
+        && isNonNegNum(data.totalClicks)
+        && isNonNegNum(data.playTimeSeconds)
+        && isNonNegNum(data.adBoostRemaining)
+        && isNonNegNum(data.feverEnergy)
+        && data.feverEnergy <= 100
+        && isNonNegNum(data.feverRemaining)
+        && isNonNegNum(data.cratesOpened)
+        && isNonNegNum(data.nextFreeCrateAt)
+        && data.autoUpgradeEnabled is bool
+        && isNonNegNum(data.lastSavedAt)
+        && isStringList(data.purchasedUpgrades, 48)
+        && isStringList(data.rubyUpgrades, 16)
+        && isStringList(data.claimedQuests, 32)
+        && isValidStationMap(data.stations)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicPlayerProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'isPublic',
+          'isOnline',
+          'lastSeenMs',
+          'cash',
+          'lifetimeCash',
+          'rubies',
+          'playTimeSeconds',
+          'prestigeStars',
+          'unlockedCount',
+          'totalLevels',
+          'factorySnapshot',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'isPublic',
+          'isOnline',
+          'lastSeenMs',
+          'cash',
+          'lifetimeCash',
+          'rubies',
+          'playTimeSeconds',
+          'prestigeStars',
+          'unlockedCount',
+          'totalLevels',
+          'factorySnapshot',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isBoundedStr(data.displayName, 1, 48)
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.isOnline is bool
+        && isNonNegNum(data.lastSeenMs)
+        && isNonNegNum(data.cash)
+        && isNonNegNum(data.lifetimeCash)
+        && isNonNegNum(data.rubies)
+        && isNonNegNum(data.playTimeSeconds)
+        && isNonNegNum(data.prestigeStars)
+        && isNonNegNum(data.unlockedCount)
+        && isNonNegNum(data.totalLevels)
+        && isValidFactorySnapshot(data.factorySnapshot)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMailMessage(data) {
+      return data.keys().hasAll([
+          'fromUid',
+          'fromName',
+          'toUid',
+          'toName',
+          'type',
+          'subject',
+          'body',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid',
+          'fromName',
+          'toUid',
+          'toName',
+          'type',
+          'subject',
+          'body',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && isBoundedStr(data.fromName, 1, 48)
+        && isBoundedStr(data.toName, 1, 48)
+        && data.type in ['friend_request', 'letter', 'trade_notice']
+        && isBoundedStr(data.subject, 1, 100)
+        && isBoundedStr(data.body, 1, 600)
+        && data.status in ['unread', 'read', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTradeOffer(offer) {
+      return offer is map
+        && offer.keys().hasAll(['status', 'offerType', 'sellerUid', 'buyerUid', 'rubyPrice'])
+        && offer.keys().hasOnly([
+          'status',
+          'offerType',
+          'sellerUid',
+          'buyerUid',
+          'rubyPrice',
+          'sellerSnapshot',
+          'buyerSnapshot'
+        ])
+        && offer.status in ['none', 'pending', 'accepted', 'completed', 'declined']
+        && offer.offerType in ['sell', 'swap']
+        && (offer.sellerUid == '' || isValidId(offer.sellerUid))
+        && (offer.buyerUid == '' || isValidId(offer.buyerUid))
+        && isNonNegNum(offer.rubyPrice)
+        && (!('sellerSnapshot' in offer) || isValidFactorySnapshot(offer.sellerSnapshot))
+        && (!('buyerSnapshot' in offer) || isValidFactorySnapshot(offer.buyerSnapshot));
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll([
+          'userA',
+          'userB',
+          'nameA',
+          'nameB',
+          'rightsAtoB',
+          'rightsBtoA',
+          'tradeOffer',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userA',
+          'userB',
+          'nameA',
+          'nameB',
+          'rightsAtoB',
+          'rightsBtoA',
+          'tradeOffer',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userA)
+        && isValidId(data.userB)
+        && data.userA != data.userB
+        && isBoundedStr(data.nameA, 1, 48)
+        && isBoundedStr(data.nameB, 1, 48)
+        && data.rightsAtoB is bool
+        && data.rightsBtoA is bool
+        && isValidTradeOffer(data.tradeOffer)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderUid', 'senderName', 'text', 'createdAt'])
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && isBoundedStr(data.senderName, 1, 48)
+        && isBoundedStr(data.text, 1, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isFriendPairMember(pairId) {
+      let pair = get(/databases/$(database)/documents/friendships/$(pairId)).data;
+      return pair.userA == request.auth.uid || pair.userB == request.auth.uid;
+    }
+
+    match /saves/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerSave(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerSave(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'cash',
+          'lifetimeCash',
+          'gems',
+          'rubies',
+          'prestigeStars',
+          'totalClicks',
+          'playTimeSeconds',
+          'adBoostRemaining',
+          'feverEnergy',
+          'feverRemaining',
+          'cratesOpened',
+          'nextFreeCrateAt',
+          'autoUpgradeEnabled',
+          'purchasedUpgrades',
+          'rubyUpgrades',
+          'claimedQuests',
+          'stations',
+          'lastSavedAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /players/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && existing().isPublic == true;
+      allow list: if isSignedIn() && existing().isPublic == true;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicPlayerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicPlayerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'isOnline',
+          'lastSeenMs',
+          'cash',
+          'lifetimeCash',
+          'rubies',
+          'playTimeSeconds',
+          'prestigeStars',
+          'unlockedCount',
+          'totalLevels',
+          'factorySnapshot',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /mail/{mailId} {
+      allow get: if isValidId(mailId)
+        && isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isValidId(mailId)
+        && isSignedIn()
+        && isValidMailMessage(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().toUid != request.auth.uid
+        && incoming().status == 'unread'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/players/$(incoming().toUid));
+      allow update: if isValidId(mailId)
+        && isSignedIn()
+        && isValidMailMessage(incoming())
+        && existing().toUid == request.auth.uid
+        && !(existing().status in ['accepted', 'declined'])
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(mailId)
+        && isSignedIn()
+        && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+    }
+
+    match /friendships/{pairId} {
+      allow get: if isValidId(pairId)
+        && isSignedIn()
+        && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+      allow list: if isSignedIn()
+        && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+      allow create: if isValidId(pairId)
+        && isSignedIn()
+        && isValidFriendship(incoming())
+        && (incoming().userA == request.auth.uid || incoming().userB == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/players/$(incoming().userA))
+        && exists(/databases/$(database)/documents/players/$(incoming().userB));
+      allow update: if isValidId(pairId)
+        && isSignedIn()
+        && isValidFriendship(incoming())
+        && (existing().userA == request.auth.uid || existing().userB == request.auth.uid)
+        && incoming().userA == existing().userA
+        && incoming().userB == existing().userB
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().userA == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['rightsAtoB', 'updatedAt'])) ||
+          (existing().userB == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['rightsBtoA', 'updatedAt'])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['tradeOffer', 'updatedAt'])
+        );
+      allow delete: if isValidId(pairId)
+        && isSignedIn()
+        && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+
+      match /messages/{msgId} {
+        allow get: if isValidId(pairId) && isValidId(msgId) && isSignedIn() && isFriendPairMember(pairId);
+        allow list: if isValidId(pairId) && isSignedIn() && isFriendPairMember(pairId);
+        allow create: if isValidId(pairId)
+          && isValidId(msgId)
+          && isSignedIn()
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && isFriendPairMember(pairId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -54,7 +54,12 @@ interface FloorVisualHandle {
   crates: THREE.Mesh[];
   rotorOrDrill: THREE.Object3D;
   secondarySpin?: THREE.Object3D;
-  tesseract4D?: Tesseract4DInstance;
+  machineTesseract4D: Tesseract4DInstance;
+  workerTesseract4D: Tesseract4DInstance;
+  workerTorso: THREE.Group;
+  workerHead: THREE.Group;
+  workerLeftArm: THREE.Group;
+  workerRightArm: THREE.Group;
   floorLight: THREE.PointLight;
   volumetricCone: THREE.Mesh;
   pulseTimer: number;
@@ -391,20 +396,29 @@ export function Factory3DCanvas({
       smokePuffs.push({ mesh: m, offset: (i / 8) * 3.0, stackX: sx });
     }
 
-    // Surface HQ 4D Tesseract Command Core (Immediately visible centerpiece!)
-    const hq4D = createTesseract4D(0.95, 0x38bdf8, 0xf59e0b, !isSoftwareGl);
-    hq4D.group.position.set(3.1, 1.75, -0.4);
-    surfaceGroup.add(hq4D.group);
+    // Surface HQ Industrial Power Substation (Realistic industrial hardware, NOT 4D)
+    const hqSubstation = new THREE.Group();
+    hqSubstation.position.set(3.1, 0, -0.4);
+    surfaceGroup.add(hqSubstation);
 
-    const hqPedestal = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(0.9, 1.15, 0.42, 16)),
-      steelMat,
+    const subBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.42, 1.8)), steelMat);
+    subBase.position.y = 0.21;
+    const subCabinetMat = track(
+      new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.28 }),
     );
-    hqPedestal.position.set(3.1, 0.21, -0.4);
-    surfaceGroup.add(hqPedestal);
+    const subCabinet = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 1.35, 1.4)), subCabinetMat);
+    subCabinet.position.y = 1.05;
+    const coolingGrid = new THREE.Mesh(track(new THREE.BoxGeometry(1.86, 0.65, 0.2)), hazardMat);
+    coolingGrid.position.set(0, 1.05, 0.65);
+    const subBeacon = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.16, 0.2, 0.35, 12)),
+      track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 1.2 })),
+    );
+    subBeacon.position.y = 1.9;
+    hqSubstation.add(subBase, subCabinet, coolingGrid, subBeacon);
 
-    const hqBeaconLight = new THREE.PointLight(0x38bdf8, 4.5, 11);
-    hqBeaconLight.position.set(3.1, 1.9, 0.4);
+    const hqBeaconLight = new THREE.PointLight(0xf59e0b, 2.5, 9);
+    hqBeaconLight.position.set(3.1, 2.05, -0.4);
     surfaceGroup.add(hqBeaconLight);
 
     // 3D Articulated Cargo Hauler Truck (with contact shadow + rotating wheels)
@@ -665,11 +679,13 @@ export function Factory3DCanvas({
         steelMat,
       );
       basePlinth.position.y = 0.12;
-      machineAnchor.add(basePlinth);
+      const plinthTrim = new THREE.Mesh(track(new THREE.BoxGeometry(2.84, 0.06, 0.22)), hazardMat);
+      plinthTrim.position.set(0, 0.21, 1.15);
+      machineAnchor.add(basePlinth, plinthTrim);
 
       let rotorOrDrill: THREE.Object3D = new THREE.Group();
       let secondarySpin: THREE.Object3D | undefined;
-      let tesseract4D: Tesseract4DInstance | undefined;
+      let machineTesseract4D: Tesseract4DInstance;
 
       const machineAccentMat = track(
         new THREE.MeshPhysicalMaterial({
@@ -683,46 +699,97 @@ export function Factory3DCanvas({
       );
 
       if (idx === 0) {
-        // Quarry Rotary Drill Rig
-        const gantry = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 2.1, 0.26)), steelMat);
-        gantry.position.set(0, 1.25, -0.7);
-        const topArm = new THREE.Mesh(track(new THREE.BoxGeometry(1.6, 0.26, 1.1)), machineAccentMat);
-        topArm.position.set(0, 2.2, -0.2);
+        // Quarry Rotary Drill Rig + Central 4D Excavation Core
+        const gantry = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 2.3, 0.28)), steelMat);
+        gantry.position.set(0, 1.3, -0.7);
+        const topArm = new THREE.Mesh(track(new THREE.BoxGeometry(1.7, 0.28, 1.2)), machineAccentMat);
+        topArm.position.set(0, 2.32, -0.2);
         const drillGroup = new THREE.Group();
         drillGroup.position.set(0, 1.25, 0.2);
-        const cone = new THREE.Mesh(track(new THREE.ConeGeometry(0.48, 1.55, 8)), machineAccentMat);
+        const cone = new THREE.Mesh(track(new THREE.ConeGeometry(0.48, 1.55, 10)), machineAccentMat);
         cone.rotation.x = Math.PI;
         drillGroup.add(cone);
         rotorOrDrill = drillGroup;
         machineAnchor.add(gantry, topArm, drillGroup);
-      } else if (idx === 1 || idx === 2) {
-        // Crusher Dual Rollers / Smelter Furnace + Crucible
+
+        machineTesseract4D = createTesseract4D(0.52, accentHex, crateHex, !isSoftwareGl);
+        machineTesseract4D.group.position.set(0, 1.5, -0.2);
+        machineAnchor.add(machineTesseract4D.group);
+      } else if (idx === 1) {
+        // Crusher Dual Rollers + 4D Hyper-Press Core
         const body = new THREE.Mesh(
-          track(new THREE.CylinderGeometry(0.88, 1.0, 1.55, 16)),
-          idx === 2 ? machineAccentMat : steelMat,
+          track(new THREE.BoxGeometry(2.2, 1.5, 1.8)),
+          steelMat,
         );
-        body.position.set(0, 1.0, -0.15);
-        const drum = new THREE.Mesh(
-          track(new THREE.TorusGeometry(0.65, 0.16, 10, 20)),
+        body.position.set(0, 0.95, -0.2);
+        const hopper = new THREE.Mesh(track(new THREE.CylinderGeometry(0.95, 0.65, 0.7, 12)), machineAccentMat);
+        hopper.position.set(0, 1.85, -0.2);
+        const drumA = new THREE.Mesh(track(new THREE.CylinderGeometry(0.36, 0.36, 1.1, 14)), steelMat);
+        drumA.rotation.z = Math.PI / 2;
+        drumA.position.set(0, 1.05, 0.35);
+        const drumGroup = new THREE.Group();
+        drumGroup.add(drumA);
+        rotorOrDrill = drumGroup;
+        machineAnchor.add(body, hopper, drumGroup);
+
+        machineTesseract4D = createTesseract4D(0.56, accentHex, 0xf59e0b, !isSoftwareGl);
+        machineTesseract4D.group.position.set(0, 1.45, 0.35);
+        machineAnchor.add(machineTesseract4D.group);
+      } else if (idx === 2) {
+        // Smelter Induction Furnace + 4D Molten Plasma Core
+        const furnace = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.85, 1.05, 1.55, 16)),
+          steelMat,
+        );
+        furnace.position.set(0, 1.0, -0.2);
+        const crucible = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.65, 0.48, 0.5, 14)),
+          track(new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0xf97316, emissiveIntensity: 1.2 })),
+        );
+        crucible.position.set(0, 0.5, 0.45);
+        const flameRing = new THREE.Mesh(
+          track(new THREE.TorusGeometry(0.55, 0.12, 8, 16)),
           machineAccentMat,
         );
-        drum.position.set(0, 1.45, 0.4);
-        rotorOrDrill = drum;
-        machineAnchor.add(body, drum);
-      } else if (idx === 3 || idx === 4) {
-        // Dual-Arm Assembly Robot / Drone Launch Turret
+        flameRing.position.set(0, 1.35, 0.45);
+        flameRing.rotation.x = Math.PI / 2;
+        rotorOrDrill = flameRing;
+        machineAnchor.add(furnace, crucible, flameRing);
+
+        machineTesseract4D = createTesseract4D(0.6, accentHex, 0xf97316, !isSoftwareGl);
+        machineTesseract4D.group.position.set(0, 1.5, 0.45);
+        machineAnchor.add(machineTesseract4D.group);
+      } else if (idx === 3) {
+        // Robotic Assembly Turntable + 4D Micro-Matrix Core
         const column = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.48, 1.2, 12)), steelMat);
         column.position.y = 0.8;
         const armGroup = new THREE.Group();
         armGroup.position.y = 1.45;
-        const beam = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 0.22, 0.28)), machineAccentMat);
-        const head = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.34, 0)), neonMat);
-        head.position.x = 0.95;
-        armGroup.add(beam, head);
+        const beam = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.2, 0.26)), machineAccentMat);
+        beam.position.x = 0.65;
+        armGroup.add(beam);
         rotorOrDrill = armGroup;
         machineAnchor.add(column, armGroup);
+
+        machineTesseract4D = createTesseract4D(0.58, accentHex, crateHex, !isSoftwareGl);
+        machineTesseract4D.group.position.set(0, 1.55, 0.25);
+        machineAnchor.add(machineTesseract4D.group);
+      } else if (idx === 4) {
+        // Drone Terminal Catapult + 4D Telemetry Vector Core
+        const ramp = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 0.2, 1.1)), machineAccentMat);
+        ramp.position.set(0, 1.1, -0.1);
+        ramp.rotation.z = -0.28;
+        const dish = new THREE.Mesh(track(new THREE.CylinderGeometry(0.48, 0.15, 0.2, 12)), steelMat);
+        dish.position.set(-0.85, 1.9, -0.3);
+        dish.rotation.x = 0.5;
+        rotorOrDrill = dish;
+        machineAnchor.add(ramp, dish);
+
+        machineTesseract4D = createTesseract4D(0.62, accentHex, crateHex, !isSoftwareGl);
+        machineTesseract4D.group.position.set(0.3, 1.55, 0.1);
+        machineAnchor.add(machineTesseract4D.group);
       } else {
-        // Floors 5..11 feature full 4D Tesseract Projections + Exotic Hardware!
+        // Floors 5..11 (Emerald Reactor, Cryo, Plasma, Nanite, Gravity, Orbital, Singularity)
         const cradle = new THREE.Mesh(
           track(new THREE.CylinderGeometry(0.85, 1.15, 0.42, 16)),
           steelMat,
@@ -730,15 +797,25 @@ export function Factory3DCanvas({
         cradle.position.y = 0.45;
         machineAnchor.add(cradle);
 
-        tesseract4D = createTesseract4D(0.82, accentHex, crateHex, !isSoftwareGl);
-        tesseract4D.group.position.set(0, 1.55, 0.15);
-        machineAnchor.add(tesseract4D.group);
-        rotorOrDrill = tesseract4D.group;
+        for (const angle of [0, 2.09, 4.18]) {
+          const px = Math.cos(angle) * 1.05;
+          const pz = Math.sin(angle) * 1.05;
+          const pylon = new THREE.Mesh(track(new THREE.CylinderGeometry(0.07, 0.09, 1.7, 8)), steelMat);
+          pylon.position.set(px, 1.05, pz);
+          const insulator = new THREE.Mesh(track(new THREE.SphereGeometry(0.12, 8, 8)), neonMat);
+          insulator.position.set(px, 1.9, pz);
+          machineAnchor.add(pylon, insulator);
+        }
 
-        // Secondary orbital turbine blades around 4D core on Plasma / Orbital / Singularity
+        machineTesseract4D = createTesseract4D(0.84, accentHex, crateHex, !isSoftwareGl);
+        machineTesseract4D.group.position.set(0, 1.55, 0);
+        machineAnchor.add(machineTesseract4D.group);
+        rotorOrDrill = machineTesseract4D.group;
+
+        // Secondary orbital counter-spinning blades
         const bladeRing = new THREE.Group();
-        bladeRing.position.set(0, 1.55, 0.15);
-        const finGeo = track(new THREE.BoxGeometry(2.2, 0.08, 0.22));
+        bladeRing.position.set(0, 1.55, 0);
+        const finGeo = track(new THREE.BoxGeometry(2.3, 0.08, 0.22));
         const finA = new THREE.Mesh(finGeo, steelMat);
         const finB = new THREE.Mesh(finGeo, steelMat);
         finB.rotation.y = Math.PI / 2;
@@ -766,28 +843,97 @@ export function Factory3DCanvas({
       volumetricCone.position.set(-2.5, 1.45, 0.2);
       unlockedGroup.add(volumetricCone);
 
-      // Factory Worker ("челик") + Control Console on each floor
+      // ==================== ARTICULATED 4D WORKER ("ЧЕЛИК В 4D") ====================
       const workerGroup = new THREE.Group();
-      workerGroup.position.set(-1.5, 0.02, 0.9);
+      workerGroup.position.set(-1.45, 0.02, 0.85);
       unlockedGroup.add(workerGroup);
 
-      const consoleMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }));
-      const desk = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.72, 0.46)), consoleMat);
-      desk.position.y = 0.36;
-      const screenMat = track(new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.9 }));
-      const screen = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 0.3, 0.08)), screenMat);
-      screen.position.set(0, 0.82, -0.14);
-      screen.rotation.x = -0.3;
-      workerGroup.add(desk, screen);
+      // Anti-static safety operator floor mat
+      const mat = new THREE.Mesh(track(new THREE.BoxGeometry(1.35, 0.02, 1.2)), hazardMat);
+      mat.position.set(0, 0.01, 0.15);
+      workerGroup.add(mat);
 
-      const workerBodyMat = track(new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.5 }));
-      const workerSuit = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.2, 0.82, 10)), workerBodyMat);
-      workerSuit.position.set(0, 0.53, 0.42);
-      const workerHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.15, 10, 10)), track(new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 })));
-      workerHead.position.set(0, 1.08, 0.42);
-      const workerHelmet = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.16, 0.11, 10)), track(new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.5 })));
-      workerHelmet.position.set(0, 1.18, 0.42);
-      workerGroup.add(workerSuit, workerHead, workerHelmet);
+      // Ergonomic holographic console desk
+      const consoleMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.28 }));
+      const desk = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.72, 0.44)), consoleMat);
+      desk.position.set(0, 0.36, -0.22);
+      const screenMat = track(new THREE.MeshStandardMaterial({ color: accentHex, emissive: accentHex, emissiveIntensity: 0.95 }));
+      const screen = new THREE.Mesh(track(new THREE.BoxGeometry(0.65, 0.34, 0.06)), screenMat);
+      screen.position.set(0, 0.84, -0.29);
+      screen.rotation.x = -0.32;
+      const keyb = new THREE.Mesh(track(new THREE.BoxGeometry(0.52, 0.02, 0.18)), steelMat);
+      keyb.position.set(0, 0.73, -0.15);
+      workerGroup.add(desk, screen, keyb);
+
+      // Worker 4D Micro-Tesseract Hologram (Floating right between the worker's hands!)
+      const workerTesseract4D = createTesseract4D(0.24, accentHex, 0xffffff, !isSoftwareGl);
+      workerTesseract4D.group.position.set(0, 1.02, -0.05);
+      workerGroup.add(workerTesseract4D.group);
+
+      // Articulated Worker Character Body
+      const workerChar = new THREE.Group();
+      workerChar.position.set(0, 0, 0.36);
+      workerGroup.add(workerChar);
+
+      const workerSuitMat = track(
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45, metalness: 0.25 }),
+      );
+      const bootMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 }));
+      const bootGeo = track(new THREE.BoxGeometry(0.14, 0.14, 0.22));
+      const leftBoot = new THREE.Mesh(bootGeo, bootMat);
+      leftBoot.position.set(-0.12, 0.07, 0);
+      const rightBoot = new THREE.Mesh(bootGeo, bootMat);
+      rightBoot.position.set(0.12, 0.07, 0);
+      const legGeo = track(new THREE.CylinderGeometry(0.08, 0.09, 0.44, 8));
+      const leftLeg = new THREE.Mesh(legGeo, workerSuitMat);
+      leftLeg.position.set(-0.12, 0.34, 0);
+      const rightLeg = new THREE.Mesh(legGeo, workerSuitMat);
+      rightLeg.position.set(0.12, 0.34, 0);
+      workerChar.add(leftBoot, rightBoot, leftLeg, rightLeg);
+
+      // Torso Group (Breathing idle sway)
+      const workerTorso = new THREE.Group();
+      workerTorso.position.y = 0.58;
+      workerChar.add(workerTorso);
+
+      const chest = new THREE.Mesh(track(new THREE.BoxGeometry(0.38, 0.44, 0.26)), workerSuitMat);
+      const chestBadge = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.09, 0.04)), neonMat);
+      chestBadge.position.set(0, 0.05, 0.14);
+      const shoulderL = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.12, 0.22)), machineAccentMat);
+      shoulderL.position.set(-0.25, 0.18, 0);
+      const shoulderR = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.12, 0.22)), machineAccentMat);
+      shoulderR.position.set(0.25, 0.18, 0);
+      const pack = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.36, 0.15)), steelMat);
+      pack.position.set(0, 0.05, -0.19);
+      workerTorso.add(chest, chestBadge, shoulderL, shoulderR, pack);
+
+      // Head & 4D Glowing Visor Group
+      const workerHead = new THREE.Group();
+      workerHead.position.set(0, 0.32, 0);
+      workerTorso.add(workerHead);
+      const headSkin = new THREE.Mesh(track(new THREE.SphereGeometry(0.14, 10, 10)), track(new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 })));
+      const helmet = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 10)), machineAccentMat);
+      helmet.position.y = 0.05;
+      const visor = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.08, 0.06)), neonMat);
+      visor.position.set(0, 0.02, 0.13);
+      workerHead.add(headSkin, helmet, visor);
+
+      // Articulated Arms
+      const workerLeftArm = new THREE.Group();
+      workerLeftArm.position.set(-0.24, 0.16, 0);
+      const armGeo = track(new THREE.CylinderGeometry(0.06, 0.06, 0.36, 8));
+      armGeo.rotateX(Math.PI / 4);
+      const lArmMesh = new THREE.Mesh(armGeo, workerSuitMat);
+      lArmMesh.position.set(0, -0.12, 0.1);
+      workerLeftArm.add(lArmMesh);
+      workerTorso.add(workerLeftArm);
+
+      const workerRightArm = new THREE.Group();
+      workerRightArm.position.set(0.24, 0.16, 0);
+      const rArmMesh = new THREE.Mesh(armGeo, workerSuitMat);
+      rArmMesh.position.set(0, -0.12, 0.1);
+      workerRightArm.add(rArmMesh);
+      workerTorso.add(workerRightArm);
 
       // Locked floor steel wireframe + clickable hologram unlock frame
       const lockedGroup = new THREE.Group();
@@ -829,7 +975,12 @@ export function Factory3DCanvas({
         crates,
         rotorOrDrill,
         secondarySpin,
-        tesseract4D,
+        machineTesseract4D,
+        workerTesseract4D,
+        workerTorso,
+        workerHead,
+        workerLeftArm,
+        workerRightArm,
         floorLight,
         volumetricCone,
         pulseTimer: 0,
@@ -996,10 +1147,9 @@ export function Factory3DCanvas({
       );
       setFocusedFloorIdx((prev) => (prev === approxIdx ? prev : approxIdx));
 
-      // Surface HQ animations (radar, smoke, hauler truck, 4D beacon, drone)
+      // Surface HQ animations (radar, smoke, hauler truck, amber beacon, drone)
       radarGroup.rotation.y = elapsed * 0.9;
-      hq4D.update(elapsed, 1.0);
-      hqBeaconLight.intensity = 3.6 + Math.sin(elapsed * 2.5) * 0.9;
+      hqBeaconLight.intensity = 2.4 + Math.sin(elapsed * 3.0) * 0.8;
 
       for (const puff of smokePuffs) {
         const cycle = (elapsed * 0.75 + puff.offset) % 3.0;
@@ -1064,15 +1214,20 @@ export function Factory3DCanvas({
           cr.position.y = 0.44 + Math.abs(Math.sin(t * Math.PI * 4)) * 0.04;
         });
 
-        // Animate machine & 4D Tesseract
-        if (fh.tesseract4D) {
-          fh.tesseract4D.update(elapsed + fh.floorIndex * 0.7, boostMult);
-        } else {
-          fh.rotorOrDrill.rotation.y += dt * 2.2 * boostMult;
-        }
+        // Animate Machine 4D Core & Mechanical Components
+        fh.machineTesseract4D.update(elapsed * 1.2 + fh.floorIndex * 0.7, boostMult);
+        fh.rotorOrDrill.rotation.y += dt * 2.2 * boostMult;
         if (fh.secondarySpin) {
           fh.secondarySpin.rotation.y -= dt * 1.6 * boostMult;
         }
+
+        // Animate Articulated Worker ("Челик в 4D") & 4D Hologram
+        fh.workerTesseract4D.update(elapsed * 1.6 + fh.floorIndex * 0.5, boostMult);
+        fh.workerTorso.position.y = 0.58 + Math.sin(elapsed * 2.4 + fh.floorIndex) * 0.012;
+        fh.workerHead.rotation.y = Math.sin(elapsed * 0.85 + fh.floorIndex * 1.3) * 0.32;
+        fh.workerLeftArm.rotation.x = -0.42 + Math.sin(elapsed * 7.5 + fh.floorIndex) * 0.07;
+        fh.workerRightArm.rotation.x = -0.62 + Math.cos(elapsed * 4.2 + fh.floorIndex) * 0.06;
+        fh.workerRightArm.rotation.y = Math.sin(elapsed * 3.1 + fh.floorIndex) * 0.08;
 
         // Upgrade flash + Realistic volumetric cone
         if (fh.pulseTimer > 0) {
@@ -1106,8 +1261,10 @@ export function Factory3DCanvas({
       canvasEl.removeEventListener('webglcontextlost', onContextLost);
       canvasEl.removeEventListener('webglcontextrestored', onContextRestored);
 
-      hq4D.dispose();
-      floorHandles.forEach((f) => f.tesseract4D?.dispose());
+      floorHandles.forEach((f) => {
+        f.machineTesseract4D.dispose();
+        f.workerTesseract4D.dispose();
+      });
       Object.values(texBundles).forEach((b) => {
         b.map.dispose();
         b.bumpMap.dispose();

@@ -114,7 +114,7 @@ export function parseCloudPayload(raw: Record<string, unknown>): TycoonSaveState
     nextFreeCrateAt: clampNonNeg(raw.nextFreeCrateAt, now),
     autoUpgradeEnabled: raw.autoUpgradeEnabled !== false,
     purchasedUpgrades: Array.isArray(raw.purchasedUpgrades)
-      ? raw.purchasedUpgrades.filter((x): x is string => typeof x === 'string').slice(0, 48)
+      ? raw.purchasedUpgrades.filter((x): x is string => typeof x === 'string').slice(0, 64)
       : [],
     rubyUpgrades: Array.isArray(raw.rubyUpgrades)
       ? raw.rubyUpgrades.filter((x): x is string => typeof x === 'string').slice(0, 16)
@@ -122,6 +122,9 @@ export function parseCloudPayload(raw: Record<string, unknown>): TycoonSaveState
     claimedQuests: Array.isArray(raw.claimedQuests)
       ? raw.claimedQuests.filter((x): x is string => typeof x === 'string').slice(0, 32)
       : [],
+    taxOwed: clampNonNeg(raw.taxOwed, 0),
+    taxCycleSeconds: clampNonNeg(raw.taxCycleSeconds, 0),
+    taxPaidCount: clampNonNeg(raw.taxPaidCount, 0),
     stations: sanitizeStations(raw.stations),
     lastSavedAt: clampNonNeg(raw.lastSavedAt, now),
   };
@@ -142,7 +145,10 @@ function buildUpdateFields(state: TycoonSaveState) {
     cratesOpened: clampNonNeg(state.cratesOpened, 0),
     nextFreeCrateAt: clampNonNeg(state.nextFreeCrateAt, Date.now()),
     autoUpgradeEnabled: Boolean(state.autoUpgradeEnabled),
-    purchasedUpgrades: state.purchasedUpgrades.slice(0, 48),
+    taxOwed: clampNonNeg(state.taxOwed, 0),
+    taxCycleSeconds: clampNonNeg(state.taxCycleSeconds, 0),
+    taxPaidCount: clampNonNeg(state.taxPaidCount, 0),
+    purchasedUpgrades: state.purchasedUpgrades.slice(0, 64),
     rubyUpgrades: state.rubyUpgrades.slice(0, 16),
     claimedQuests: state.claimedQuests.slice(0, 32),
     stations: sanitizeStations(state.stations),
@@ -152,7 +158,38 @@ function buildUpdateFields(state: TycoonSaveState) {
 
 const knownDocsCache = new Set<string>();
 
+export function formatAuthErrorRu(error: unknown): string {
+  const code = (error as { code?: string })?.code ?? '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Домен «${host}» не разрешён в Firebase Console → Authentication → Settings → Authorized domains.`;
+    case 'auth/popup-blocked':
+      return 'Браузер заблокировал окно входа Google. Разрешите всплывающие окна для этого сайта.';
+    case 'auth/popup-closed-by-user':
+      return 'Окно входа Google было закрыто до завершения авторизации.';
+    case 'auth/cancelled-popup-request':
+      return 'Повторный запрос входа отменён — попробуйте нажать ещё раз.';
+    case 'auth/network-request-failed':
+      return 'Ошибка сети при обращении к Google. Проверьте подключение к интернету.';
+    case 'auth/operation-not-allowed':
+      return 'Вход через Google выключен в Firebase Console → Authentication → Sign-in method.';
+    case 'auth/internal-error':
+      return 'Временная ошибка сервера входа Google. Повторите попытку через пару секунд.';
+    default: {
+      const msg = error instanceof Error ? error.message : String(error || '');
+      if (msg.includes('unauthorized-domain')) {
+        return `Домен «${host}» не добавлен в Authorized domains в Firebase Console.`;
+      }
+      return code
+        ? `Не удалось войти (${code}). Проверьте разрешение всплывающих окон и домен сайта.`
+        : 'Не удалось выполнить вход через Google. Попробуйте ещё раз.';
+    }
+  }
+}
+
 export async function signInWithGoogle(): Promise<User> {
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
   const res = await signInWithPopup(auth, googleProvider);
   return res.user;
 }

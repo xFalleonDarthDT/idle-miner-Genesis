@@ -132,12 +132,36 @@ export function SocialHubModal({
   if (!open) return null;
 
   const nowMs = Date.now();
-  const onlinePlayers = players.filter((p) => p.isOnline && nowMs - p.lastSeenMs <= 180_000);
+  const mySnapshot = buildFactorySnapshot(state);
+  const localProfile: PublicPlayerProfile | null = user
+    ? {
+        uid: user.uid,
+        isPublic: true,
+        displayName: (user.displayName || user.email?.split('@')[0] || 'Игрок').slice(0, 32),
+        cash: Math.max(0, state.cash),
+        lifetimeCash: Math.max(0, state.lifetimeCash),
+        playTimeSeconds: Math.max(0, state.playTimeSeconds),
+        prestigeStars: Math.max(0, state.prestigeStars),
+        rubies: Math.max(0, state.rubies),
+        unlockedCount: mySnapshot.unlockedCount,
+        totalLevels: mySnapshot.totalLevels,
+        isOnline: true,
+        lastSeenMs: nowMs,
+        factorySnapshot: mySnapshot,
+      }
+    : null;
+  const mergedPlayers: PublicPlayerProfile[] = localProfile
+    ? players.some((p) => p.uid === localProfile.uid)
+      ? players.map((p) => (p.uid === localProfile.uid ? { ...p, ...localProfile } : p))
+      : [localProfile, ...players]
+    : players;
+
+  const onlinePlayers = mergedPlayers.filter((p) => p.isOnline && nowMs - p.lastSeenMs <= 180_000);
   const sortedPlayers =
     lbTab === 'coins'
-      ? [...players].sort((a, b) => b.lifetimeCash - a.lifetimeCash)
+      ? [...mergedPlayers].sort((a, b) => b.lifetimeCash - a.lifetimeCash)
       : lbTab === 'playtime'
-      ? [...players].sort((a, b) => b.playTimeSeconds - a.playTimeSeconds)
+      ? [...mergedPlayers].sort((a, b) => b.playTimeSeconds - a.playTimeSeconds)
       : [...onlinePlayers].sort((a, b) => b.lifetimeCash - a.lifetimeCash);
 
   const unreadCount = mail.filter((m) => m.status === 'unread').length;
@@ -212,8 +236,6 @@ export function SocialHubModal({
       setStatusNote('Ошибка отправки сообщения');
     }
   };
-
-  const mySnapshot = buildFactorySnapshot(state);
 
   const handleSendTradeOffer = async () => {
     if (!user || !activePair) return;
@@ -428,7 +450,7 @@ export function SocialHubModal({
                                 </span>
                               </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] font-mono-num text-cyan-200/85">
-                                <span>Цехов: {p.unlockedCount}/12</span>
+                                <span>Цехов: {p.unlockedCount}/50</span>
                                 <span>·</span>
                                 <span>Уровней: {p.totalLevels}</span>
                                 <span>·</span>
@@ -711,7 +733,7 @@ export function SocialHubModal({
                               </div>
                                 {activeOffer.sellerSnapshot && (
                                 <div className="text-[11px] font-mono-num text-white/90 space-y-0.5">
-                                  <div>Цехов открыто: {activeOffer.sellerSnapshot.unlockedCount}/12</div>
+                                  <div>Цехов открыто: {activeOffer.sellerSnapshot.unlockedCount}/50</div>
                                   <div>Сумма уровней: {activeOffer.sellerSnapshot.totalLevels}</div>
                                   <div>Престиж: ★ {formatCompactNumber(activeOffer.sellerSnapshot.prestigeStars)}</div>
                                 </div>
@@ -759,7 +781,7 @@ export function SocialHubModal({
                                 Продать / обменять ваш завод
                               </div>
                               <div className="text-[11px] font-mono-num text-cyan-200/80">
-                                Ваш завод: {mySnapshot.unlockedCount}/12 цехов · {mySnapshot.totalLevels} ур. · ★ {formatCompactNumber(mySnapshot.prestigeStars)}
+                                Ваш завод: {mySnapshot.unlockedCount}/50 цехов · {mySnapshot.totalLevels} ур. · ★ {formatCompactNumber(mySnapshot.prestigeStars)}
                               </div>
                               <div className="grid grid-cols-2 gap-1">
                                 <button

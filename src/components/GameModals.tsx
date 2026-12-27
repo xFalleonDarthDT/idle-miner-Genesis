@@ -18,19 +18,19 @@ export function OfflineModal({ open, secondsAway, earned, onClaim }: OfflineModa
         role="dialog"
         aria-modal="true"
         aria-labelledby="offline-title"
-        className="w-full max-w-sm rounded-xl border border-white/15 bg-[#181c23] p-6 text-center shadow-2xl"
+        className="workspace-iridescent w-full max-w-sm rounded-xl border border-amber-300/35 p-6 text-center shadow-2xl"
       >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/20 text-amber-400">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/20 text-amber-300">
           <Coins className="h-6 w-6" />
         </div>
         <h2 id="offline-title" className="mt-3 font-display text-xl font-bold text-white">
-          Заводы работали без вас!
+          🎁 Заводы работали без вас!
         </h2>
-        <p className="mt-1 text-xs text-stone-400">
+        <p className="mt-1 text-xs text-emerald-100/80">
           Вы отсутствовали {formatDuration(secondsAway)}
         </p>
 
-        <div className="my-4 rounded-lg border border-white/10 bg-[#12151a] py-3 font-mono-num text-2xl font-extrabold text-amber-400">
+        <div className="my-4 rounded-lg border border-amber-300/30 bg-black/35 py-3 font-mono-num text-2xl font-extrabold text-amber-300">
           +{formatMoney(earned)}
         </div>
 
@@ -38,7 +38,7 @@ export function OfflineModal({ open, secondsAway, earned, onClaim }: OfflineModa
           <button
             type="button"
             onClick={() => onClaim(2)}
-            className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-[#0f1318] hover:bg-amber-400"
+            className="xmas-btn-gold flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-extrabold"
           >
             <Sparkles className="h-4 w-4" />
             <span>Забрать x2 ({formatMoney(earned * 2)})</span>
@@ -46,7 +46,7 @@ export function OfflineModal({ open, secondsAway, earned, onClaim }: OfflineModa
           <button
             type="button"
             onClick={() => onClaim(1)}
-            className="min-h-[44px] rounded-lg border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-stone-200 hover:bg-white/15"
+            className="xmas-btn-dark min-h-[44px] rounded-lg px-4 py-2.5 text-xs font-semibold"
           >
             Забрать обычно
           </button>
@@ -88,24 +88,24 @@ export function PauseModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pause-title"
-        className="w-full max-w-sm rounded-xl border border-white/15 bg-[#181c23] p-6 text-center shadow-2xl"
+        className="workspace-iridescent w-full max-w-sm rounded-xl border border-amber-300/35 p-6 text-center shadow-2xl"
       >
         <h2 id="pause-title" className="font-display text-2xl font-bold text-white">
-          Пауза и статистика
+          🎄 Пауза и статистика
         </h2>
 
-        <div className="mt-4 grid grid-cols-3 gap-2 border-y border-white/10 py-3 font-mono-num">
+        <div className="mt-4 grid grid-cols-3 gap-2 border-y border-white/15 py-3 font-mono-num">
           <div>
-            <div className="text-[11px] text-stone-400">Капитал</div>
-            <div className="text-sm font-bold text-amber-400">{formatMoney(cash)}</div>
+            <div className="text-[11px] text-emerald-100/75">Капитал</div>
+            <div className="text-sm font-bold text-amber-300">{formatMoney(cash)}</div>
           </div>
           <div>
-            <div className="text-[11px] text-stone-400">Карьера</div>
+            <div className="text-[11px] text-emerald-100/75">Карьера</div>
             <div className="text-sm font-bold text-white">{formatMoney(lifetimeCash)}</div>
           </div>
           <div>
-            <div className="text-[11px] text-stone-400">Клики · ★</div>
-            <div className="text-sm font-bold text-emerald-400 truncate">
+            <div className="text-[11px] text-emerald-100/75">Клики · ★</div>
+            <div className="text-sm font-bold text-emerald-300 truncate">
               {formatCompactNumber(totalClicks)} · ★{formatCompactNumber(prestigeStars)}
             </div>
           </div>
@@ -118,7 +118,7 @@ export function PauseModal({
               setConfirmReset(false);
               onResume();
             }}
-            className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-amber-200/80 border-b-[3px] border-b-amber-800 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 px-4 py-2.5 text-sm font-extrabold text-[#0f1318] hover:brightness-110"
+            className="xmas-btn-gold flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-extrabold"
           >
             <Play className="h-4 w-4 fill-current" />
             <span>Продолжить</span>
@@ -130,16 +130,16 @@ export function PauseModal({
               setConfirmReset(false);
               onOpenSettings();
             }}
-            className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-emerald-300/60 border-b-[3px] border-b-emerald-900 bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-2.5 text-xs font-extrabold text-[#051610] hover:brightness-110"
+            className="xmas-btn-green flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-extrabold"
           >
-            <span>Настройки, Графика и Облако</span>
+            <span>Настройки, Графика и FPS</span>
           </button>
 
           {!confirmReset ? (
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-stone-200 hover:bg-white/15"
+              className="xmas-btn-dark flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold"
             >
               <RotateCcw className="h-4 w-4" />
               <span>Начать новую игру</span>
@@ -152,14 +152,14 @@ export function PauseModal({
                   setConfirmReset(false);
                   onResetSave();
                 }}
-                className="min-h-[44px] flex-1 rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white hover:bg-rose-500"
+                className="xmas-btn-red min-h-[44px] flex-1 rounded-lg px-3 py-2 text-xs font-bold"
               >
                 Удалить сейв
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="min-h-[44px] rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-stone-300"
+                className="xmas-btn-dark min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold"
               >
                 Отмена
               </button>
@@ -172,7 +172,7 @@ export function PauseModal({
               setConfirmReset(false);
               onBackToTitle();
             }}
-            className="min-h-[40px] rounded-lg px-4 py-2 text-xs font-medium text-stone-400 hover:text-white"
+            className="min-h-[40px] rounded-lg px-4 py-2 text-xs font-medium text-emerald-100/80 hover:text-white"
           >
             На главный экран
           </button>

@@ -10,6 +10,7 @@ import {
   CloudOff,
   Coins,
   Flame,
+  Gauge,
   Gem,
   Mail,
   Pause,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { auth } from './firebase';
 import {
+  formatAuthErrorRu,
   loadCloudSave,
   parseCloudPayload,
   saveCloudState,
@@ -29,6 +31,8 @@ import {
   signOutGoogle,
 } from './tycoon/cloudSave';
 import {
+  DEFAULT_REALISTIC_SETTINGS,
+  DRONE_COOLDOWN_MS,
   QUESTS,
   RUBY_CHEATS,
   STATIONS,
@@ -48,21 +52,40 @@ import {
   formatMultiplier,
   formatRubies,
   getMilestoneMultiplier,
+  getPowerBoostMultiplier,
+  getPowerSaveMultiplier,
+  getPresetRealisticSettings,
   getPrestigeMultiplier,
   getStationDiscount,
+  getTaxStatus,
   getTotalAutoIncomePerSec,
   openLuckyCrate,
+  payFactoryTax,
   performPrestigeReset,
+  performTaxForeclosureReset,
   rollFactoryLiveEvent,
   roundRubies,
   stepTycoonSimulation,
+  upgradeAllAffordableStations,
   type ActiveFactoryEvent,
   type BuyMode,
   type CrateOutcome,
+  type FpsLimit,
   type GraphicsQuality,
+  type RealisticSettings,
   type ThemeBackgroundId,
   type TycoonSaveState,
 } from './tycoon/economy';
+import {
+  buyPowerPlant,
+  createInitialPowerState,
+  getFactoryPowerDemandKw,
+  getPowerEfficiency,
+  getTotalPowerCapacityKw,
+  getTotalPowerUpkeepPerSec,
+  sanitizePowerState,
+  type PowerState,
+} from './tycoon/power';
 import {
   subscribeFriendships,
   subscribeIncomingMail,
@@ -72,10 +95,26 @@ import {
   type MailMessage,
 } from './tycoon/socialService';
 import { tycoonAudio } from './tycoon/audio';
+import {
+  MARKET_TICK_MS,
+  buyResourceShares,
+  claimExpeditionReward,
+  createInitialActivitiesState,
+  openShiftVault,
+  sanitizeActivitiesState,
+  sellResourceShares,
+  startExpedition,
+  tickMarketPrices,
+  type ActivitiesState,
+  type ResourceId,
+} from './tycoon/activities';
 import { AnimatedBackground } from './components/AnimatedBackground';
-import { Factory3DCanvas } from './components/Factory3DCanvas';
+import { ChristmasDecorations } from './components/ChristmasDecorations';
+import { EnergyShopScene } from './components/EnergyShopScene';
+import { FactoryCanvas, type FloatingTextEvent } from './components/FactoryCanvas';
 import { ManagementPanel } from './components/ManagementPanel';
 import { TitleScreen } from './components/TitleScreen';
+import { TutorialRobot4D } from './components/TutorialRobot4D';
 import { OfflineModal, PauseModal } from './components/GameModals';
 import { SettingsModal } from './components/SettingsModal';
 import { SocialHubModal, type SocialTab } from './components/SocialHubModal';
@@ -83,8 +122,42 @@ import { SocialHubModal, type SocialTab } from './components/SocialHubModal';
 type GamePhase = 'title' | 'playing' | 'paused';
 
 const STORAGE_KEY = 'mega_factory_tycoon_v1';
-const GFX_STORAGE_KEY = 'mega_factory_gfx_v4';
-const THEME_STORAGE_KEY = 'mega_factory_theme_v1';
+const GFX_STORAGE_KEY = 'mega_factory_gfx_v5';
+const REALISTIC_STORAGE_KEY = 'mega_factory_realistic_v5';
+const FPS_LIMIT_KEY = 'mega_factory_fps_limit_v5';
+const SHOW_FPS_KEY = 'mega_factory_show_fps_v5';
+const THEME_STORAGE_KEY = 'mega_factory_theme_v5';
+const ACTIVITIES_STORAGE_KEY = 'mega_factory_activities_v5';
+const POWER_STORAGE_KEY = 'mega_factory_power_v5';
+const TUTORIAL_DONE_KEY = 'mega_factory_tutorial_v5_done';
+
+function loadPowerState(): PowerState {
+  try {
+    const raw = localStorage.getItem(POWER_STORAGE_KEY);
+    if (!raw) return createInitialPowerState(Date.now());
+    return sanitizePowerState(JSON.parse(raw), Date.now());
+  } catch {
+    return createInitialPowerState(Date.now());
+  }
+}
+
+function loadTutorialDone(): boolean {
+  try {
+    return localStorage.getItem(TUTORIAL_DONE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function loadActivitiesState(): ActivitiesState {
+  try {
+    const raw = localStorage.getItem(ACTIVITIES_STORAGE_KEY);
+    if (!raw) return createInitialActivitiesState(Date.now());
+    return sanitizeActivitiesState(JSON.parse(raw), Date.now());
+  } catch {
+    return createInitialActivitiesState(Date.now());
+  }
+}
 
 function loadSavedState(): { state: TycoonSaveState; hasSave: boolean } {
   try {
@@ -110,12 +183,44 @@ function loadGraphicsQuality(): GraphicsQuality {
   return 'realistic';
 }
 
+function loadRealisticSettings(): RealisticSettings {
+  try {
+    const raw = localStorage.getItem(REALISTIC_STORAGE_KEY);
+    if (!raw) return DEFAULT_REALISTIC_SETTINGS;
+    const p = JSON.parse(raw) as Partial<RealisticSettings>;
+    return {
+      graphics: p.graphics ?? true,
+      particles: p.particles ?? true,
+      shadows: p.shadows ?? true,
+      effects: p.effects ?? true,
+      shimmer: p.shimmer ?? true,
+    };
+  } catch {
+    return DEFAULT_REALISTIC_SETTINGS;
+  }
+}
+
+function loadFpsLimit(): FpsLimit {
+  try {
+    const val = Number(localStorage.getItem(FPS_LIMIT_KEY));
+    if (val === 60 || val === 120 || val === 240) return val;
+  } catch {}
+  return 60;
+}
+
+function loadShowFps(): boolean {
+  try {
+    return localStorage.getItem(SHOW_FPS_KEY) === '1';
+  } catch {}
+  return false;
+}
+
 function loadThemeBackground(): ThemeBackgroundId {
   try {
     const val = localStorage.getItem(THEME_STORAGE_KEY);
     if (THEME_BACKGROUNDS.some((t) => t.id === val)) return val as ThemeBackgroundId;
   } catch {}
-  return 'iridescent';
+  return 'christmas';
 }
 
 export default function App() {
@@ -128,6 +233,10 @@ export default function App() {
   const [buyMode, setBuyMode] = useState<BuyMode>(1);
   const [muted, setMuted] = useState(false);
   const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>(loadGraphicsQuality);
+  const [realistic, setRealistic] = useState<RealisticSettings>(loadRealisticSettings);
+  const [fpsLimit, setFpsLimit] = useState<FpsLimit>(loadFpsLimit);
+  const [showFps, setShowFps] = useState<boolean>(loadShowFps);
+  const [currentFps, setCurrentFps] = useState<number>(60);
   const [themeBg, setThemeBg] = useState<ThemeBackgroundId>(loadThemeBackground);
   const [activeEvent, setActiveEvent] = useState<ActiveFactoryEvent | null>(null);
   const [eventRewardBanner, setEventRewardBanner] = useState<string | null>(null);
@@ -137,8 +246,14 @@ export default function App() {
     tab: 'leaderboard',
   });
   const [lastCrateDrop, setLastCrateDrop] = useState<Pick<CrateOutcome, 'kind' | 'label' | 'detail'> | null>(null);
+  const [activities, setActivities] = useState<ActivitiesState>(loadActivitiesState);
+  const [power, setPower] = useState<PowerState>(loadPowerState);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [tutorialDone, setTutorialDone] = useState<boolean>(loadTutorialDone);
+  const [lastVaultSummary, setLastVaultSummary] = useState<string | null>(null);
+  const lastDroneCatchRef = useRef(0);
 
-  // Firebase Auth, Cloud Sync & Live Multiplayer Social State
+  // Firebase Auth, Cloud Sync & Social State
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
@@ -150,15 +265,34 @@ export default function App() {
   const settlingTradesRef = useRef<Set<string>>(new Set());
 
   const [offlineData, setOfflineData] = useState<{ open: boolean; secondsAway: number; earned: number }>(() => {
-    const off = calcOfflineEarnings(initialLoad.current.state, Date.now());
+    const initPower = loadPowerState();
+    const boost = getPowerBoostMultiplier(initialLoad.current.state);
+    const cap = getTotalPowerCapacityKw(initPower, boost);
+    const dem = getFactoryPowerDemandKw(initialLoad.current.state.stations);
+    const eff = getPowerEfficiency(cap, dem).ratio;
+    const off = calcOfflineEarnings(initialLoad.current.state, Date.now(), eff);
     return { open: off.earned > 0, secondsAway: off.secondsAway, earned: off.earned };
   });
 
-  const pulseEventRef = useRef<((stationId: string, amount: number, isUpgrade?: boolean) => void) | null>(null);
+  const floatingEventsRef = useRef<FloatingTextEvent[]>([]);
+  const floatingIdRef = useRef(1);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const activitiesRef = useRef(activities);
+  activitiesRef.current = activities;
+  const powerRef = useRef(power);
+  powerRef.current = power;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+
+  const pushFloat = useCallback((floorIndex: number, text: string, color: string) => {
+    floatingEventsRef.current.push({
+      id: floatingIdRef.current++,
+      floorIndex,
+      text,
+      color,
+    });
+  }, []);
 
   useEffect(() => {
     document.body.dataset.state = phase;
@@ -170,6 +304,8 @@ export default function App() {
       setUser(nextUser);
       setAuthReady(true);
       if (nextUser) {
+        // Immediately register signed-in player in the leaderboard BEFORE/ALONGSIDE cloud save!
+        void syncPublicPlayerProfile(nextUser, stateRef.current, true).catch(() => {});
         try {
           const remote = await loadCloudSave(nextUser.uid);
           if (remote) {
@@ -178,22 +314,22 @@ export default function App() {
             const localScore = local.prestigeStars * 1e9 + local.lifetimeCash;
             if (remoteScore > localScore) {
               setState(remote);
-              await syncPublicPlayerProfile(nextUser, remote, true);
+              void syncPublicPlayerProfile(nextUser, remote, true).catch(() => {});
               setCloudNote('Прогресс загружен из облака ✓');
             } else {
               await saveCloudState(nextUser.uid, local);
-              await syncPublicPlayerProfile(nextUser, local, true);
+              void syncPublicPlayerProfile(nextUser, local, true).catch(() => {});
               setCloudNote('Облако синхронизировано ✓');
             }
           } else {
             await saveCloudState(nextUser.uid, stateRef.current);
-            await syncPublicPlayerProfile(nextUser, stateRef.current, true);
+            void syncPublicPlayerProfile(nextUser, stateRef.current, true).catch(() => {});
             setCloudNote('Создано облачное сохранение ✓');
           }
           lastCloudSyncRef.current = Date.now();
           cloudDirtyRef.current = false;
         } catch {
-          setCloudNote('Не удалось синхронизировать с облаком');
+          setCloudNote('Вход выполнен, игрок добавлен в рейтинг. Облако временно недоступно.');
         }
       } else {
         setMail([]);
@@ -235,7 +371,7 @@ export default function App() {
               nextState = {
                 ...fresh,
                 gems: stateRef.current.gems,
-                rubies: stateRef.current.rubies + offer.rubyPrice,
+                rubies: roundRubies(stateRef.current.rubies + offer.rubyPrice),
                 playTimeSeconds: stateRef.current.playTimeSeconds,
                 rubyUpgrades: stateRef.current.rubyUpgrades,
                 autoUpgradeEnabled: stateRef.current.autoUpgradeEnabled,
@@ -259,9 +395,36 @@ export default function App() {
 
   const handleChangeGraphics = useCallback((q: GraphicsQuality) => {
     setGraphicsQuality(q);
+    const preset = getPresetRealisticSettings(q);
+    setRealistic(preset);
     try {
       localStorage.setItem(GFX_STORAGE_KEY, q);
+      localStorage.setItem(REALISTIC_STORAGE_KEY, JSON.stringify(preset));
     } catch {}
+  }, []);
+
+  const handleChangeRealistic = useCallback((next: RealisticSettings) => {
+    setRealistic(next);
+    try {
+      localStorage.setItem(REALISTIC_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+  }, []);
+
+  const handleChangeFpsLimit = useCallback((fps: FpsLimit) => {
+    setFpsLimit(fps);
+    try {
+      localStorage.setItem(FPS_LIMIT_KEY, String(fps));
+    } catch {}
+  }, []);
+
+  const handleToggleShowFps = useCallback(() => {
+    setShowFps((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SHOW_FPS_KEY, next ? '1' : '0');
+      } catch {}
+      return next;
+    });
   }, []);
 
   const handleChangeThemeBg = useCallback((t: ThemeBackgroundId) => {
@@ -276,6 +439,27 @@ export default function App() {
       const payload: TycoonSaveState = { ...stateRef.current, lastSavedAt: Date.now() };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVITIES_STORAGE_KEY, JSON.stringify(activities));
+    } catch {}
+  }, [activities]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(POWER_STORAGE_KEY, JSON.stringify(power));
+    } catch {}
+  }, [power]);
+
+  // Resource Market price ticks every 12 seconds while playing
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (phaseRef.current !== 'playing') return;
+      setActivities((prev) => tickMarketPrices(prev, Date.now()));
+    }, MARKET_TICK_MS);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -299,7 +483,7 @@ export default function App() {
     };
   }, [authReady, saveNow, user]);
 
-  // 10Hz Economy Auto-Production Loop + 2.5s Ruby Cheat Auto-Upgrader
+  // 10Hz Economy Auto-Production Loop + 5s balanced Auto-Upgrader
   useEffect(() => {
     let last = performance.now();
     let autoUpgraderAccum = 0;
@@ -310,16 +494,32 @@ export default function App() {
       if (phaseRef.current !== 'playing') return;
 
       autoUpgraderAccum += dt;
-      const runAutoUpg = autoUpgraderAccum >= 2.5;
+      const runAutoUpg = autoUpgraderAccum >= 5.0;
       if (runAutoUpg) autoUpgraderAccum = 0;
 
       setState((prev) => {
-        const res = stepTycoonSimulation(prev, dt);
+        const curPower = powerRef.current;
+        const capKw = getTotalPowerCapacityKw(curPower, getPowerBoostMultiplier(prev));
+        const demKw = getFactoryPowerDemandKw(prev.stations);
+        const eff = getPowerEfficiency(capKw, demKw).ratio;
+        const upkeep = getTotalPowerUpkeepPerSec(curPower, getPowerSaveMultiplier(prev));
+
+        const res = stepTycoonSimulation(prev, dt, eff, upkeep);
         let next = res.next;
-        if (runAutoUpg) {
+
+        // Online-only 30-day Tax Foreclosure check! Never runs offline.
+        const taxStatus = getTaxStatus(next);
+        if (taxStatus.foreclosed) {
+          tycoonAudio.playMilestone();
+          setEventRewardBanner('⚠️ Налог не оплачен 30 дней в сети — завод конфискован и обнулён!');
+          return performTaxForeclosureReset(next, Date.now());
+        }
+
+        if (runAutoUpg && eff > 0) {
           const upgRes = applyAutoUpgradeTick(next);
           if (upgRes.upgradedStationId) {
-            pulseEventRef.current?.(upgRes.upgradedStationId, 0, true);
+            const def = STATIONS.find((s) => s.id === upgRes.upgradedStationId);
+            if (def) pushFloat(def.floorIndex, 'АВТО +1', '#fde047');
             next = upgRes.next;
           }
         }
@@ -328,21 +528,21 @@ export default function App() {
       });
     }, 100);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [pushFloat]);
 
-  // Interactive Live 4D Factory Events Loop (keeps gameplay engaging!)
+  // Christmas Live Events Loop (ZERO free rubies!)
   useEffect(() => {
     if (phase !== 'playing') return;
     const firstTimeout = window.setTimeout(() => {
       setActiveEvent((cur) => cur ?? rollFactoryLiveEvent(Date.now()));
-    }, 5000);
+    }, 6000);
     const interval = window.setInterval(() => {
       const now = Date.now();
       setActiveEvent((cur) => {
         if (cur && now < cur.expiresAt) return cur;
         return rollFactoryLiveEvent(now);
       });
-    }, 32_000);
+    }, 34_000);
     const expirySweep = window.setInterval(() => {
       const now = Date.now();
       setActiveEvent((cur) => (cur && now >= cur.expiresAt ? null : cur));
@@ -363,58 +563,60 @@ export default function App() {
         return { ...cur, clicksDone: nextDone };
       }
 
-      // Event Completed! Award exciting reward
       tycoonAudio.playMilestone();
       cloudDirtyRef.current = true;
       const curState = stateRef.current;
       const autoPerSec = getTotalAutoIncomePerSec(curState);
       const hasMagnet = curState.rubyUpgrades.includes('cheat_ruby_magnet');
+      const mult = hasMagnet ? 1.5 : 1;
       let summary = '';
 
-      if (cur.kind === 'ruby_meteor') {
-        const rubyGain = hasMagnet ? 0.05 : 0.025;
-        const cashGain = Math.max(150, Math.floor(autoPerSec * 22));
+      if (cur.kind === 'xmas_gifts') {
+        const raw = Math.max(0.35, autoPerSec * 24 * mult);
+        const cashGain = raw < 10 ? Number(raw.toFixed(2)) : Math.floor(raw);
+        const gemGain = hasMagnet ? 4 : 3;
         setState((prev) => ({
           ...prev,
           cash: prev.cash + cashGain,
           lifetimeCash: prev.lifetimeCash + cashGain,
-          rubies: roundRubies(prev.rubies + rubyGain),
+          gems: prev.gems + gemGain,
           totalClicks: prev.totalClicks + cur.clicksRequired,
         }));
-        summary = `Метеорит расколот: +${formatRubies(rubyGain)} ♦ и +${formatMoney(cashGain)}!`;
-      } else if (cur.kind === 'core_overheat') {
+        summary = `🎁 Подарки открыты: +${formatMoney(cashGain)} и +${gemGain} 💎!`;
+      } else if (cur.kind === 'santa_sleigh') {
         setState((prev) => {
           const charged = addFeverEnergy(prev, 40);
           return {
             ...charged,
-            gems: prev.gems + 4,
-            adBoostRemaining: Math.min(600, prev.adBoostRemaining + 20),
+            gems: prev.gems + (hasMagnet ? 6 : 4),
+            adBoostRemaining: Math.min(600, prev.adBoostRemaining + 25),
             totalClicks: prev.totalClicks + cur.clicksRequired,
           };
         });
-        summary = 'Ядро стабилизировано: +4 💎, +40% к Лихорадке и x2 ускорение!';
-      } else if (cur.kind === 'gold_vein') {
-        const cashGain = Math.max(250, Math.floor(autoPerSec * 36));
-        setState((prev) => ({
-          ...prev,
-          cash: prev.cash + cashGain,
-          lifetimeCash: prev.lifetimeCash + cashGain,
-          gems: prev.gems + 3,
-          totalClicks: prev.totalClicks + 1,
-        }));
-        summary = `Квантовая жила: +${formatMoney(cashGain)} и +3 💎!`;
-      } else {
-        const rubyGain = hasMagnet ? 0.03 : 0.015;
+        summary = '🛷 Сани Деда Мороза: +к Лихорадке, кристаллы 💎 и Турбо x2!';
+      } else if (cur.kind === 'snow_globe') {
+        const gemGain = hasMagnet ? 7 : 5;
         setState((prev) => {
           const charged = addFeverEnergy(prev, 35);
           return {
             ...charged,
-            rubies: roundRubies(prev.rubies + rubyGain),
-            gems: prev.gems + 2,
+            gems: prev.gems + gemGain,
             totalClicks: prev.totalClicks + cur.clicksRequired,
           };
         });
-        summary = `4D-Импульс: +${formatRubies(rubyGain)} ♦, +2 💎 и +35% к Лихорадке!`;
+        summary = `❄️ Снежный шар: +${gemGain} 💎 и +35% к Лихорадке!`;
+      } else {
+        const raw = Math.max(0.55, autoPerSec * 34 * mult);
+        const cashGain = raw < 10 ? Number(raw.toFixed(2)) : Math.floor(raw);
+        const gemGain = hasMagnet ? 4 : 3;
+        setState((prev) => ({
+          ...prev,
+          cash: prev.cash + cashGain,
+          lifetimeCash: prev.lifetimeCash + cashGain,
+          gems: prev.gems + gemGain,
+          totalClicks: prev.totalClicks + 1,
+        }));
+        summary = `✨ Новогодняя жила: +${formatMoney(cashGain)} и +${gemGain} 💎!`;
       }
 
       setEventRewardBanner(summary);
@@ -430,22 +632,123 @@ export default function App() {
     setPhase('playing');
   }, []);
 
-  const handleCatchDrone = useCallback(() => {
+  const handleCatchDrone = useCallback((): boolean => {
+    const now = Date.now();
+    if (now - lastDroneCatchRef.current < DRONE_COOLDOWN_MS) {
+      return false;
+    }
+    lastDroneCatchRef.current = now;
     const reward = calcDroneReward(stateRef.current);
     tycoonAudio.playMilestone();
     cloudDirtyRef.current = true;
+    pushFloat(-1, `+${formatMoney(reward.cash)} · +${reward.gems}💎`, '#fde047');
     setState((prev) => {
-      const charged = addFeverEnergy(prev, 25);
+      const charged = addFeverEnergy(prev, 20);
       return {
         ...charged,
         cash: prev.cash + reward.cash,
         lifetimeCash: prev.lifetimeCash + reward.cash,
         gems: prev.gems + reward.gems,
-        rubies: roundRubies(prev.rubies + reward.rubies),
         totalClicks: prev.totalClicks + 1,
       };
     });
-    return reward;
+    return true;
+  }, [pushFloat]);
+
+  const handleBuyResource = useCallback((resourceId: ResourceId, qty: number) => {
+    const curState = stateRef.current;
+    const curAct = activitiesRef.current;
+    const incomePerSec = getTotalAutoIncomePerSec(curState);
+    const res = buyResourceShares(curAct, resourceId, qty, curState.cash, incomePerSec);
+    if (res.bought <= 0) return;
+    const spend = curState.cash - res.nextCash;
+    tycoonAudio.playUpgrade();
+    cloudDirtyRef.current = true;
+    activitiesRef.current = res.nextAct;
+    stateRef.current = { ...curState, cash: Math.max(0, curState.cash - spend) };
+    setActivities(res.nextAct);
+    setState((prev) => ({ ...prev, cash: Math.max(0, prev.cash - spend) }));
+  }, []);
+
+  const handleSellResource = useCallback((resourceId: ResourceId, qty: number) => {
+    const curState = stateRef.current;
+    const curAct = activitiesRef.current;
+    const incomePerSec = getTotalAutoIncomePerSec(curState);
+    const res = sellResourceShares(curAct, resourceId, qty, curState.cash, incomePerSec);
+    if (res.sold <= 0) return;
+    tycoonAudio.playMilestone();
+    cloudDirtyRef.current = true;
+    activitiesRef.current = res.nextAct;
+    stateRef.current = {
+      ...curState,
+      cash: curState.cash + res.earned,
+      lifetimeCash: curState.lifetimeCash + res.earned,
+    };
+    setActivities(res.nextAct);
+    setState((prev) => ({
+      ...prev,
+      cash: prev.cash + res.earned,
+      lifetimeCash: prev.lifetimeCash + res.earned,
+    }));
+  }, []);
+
+  const handleStartExpedition = useCallback((expeditionId: string) => {
+    const next = startExpedition(activitiesRef.current, expeditionId, Date.now());
+    if (next === activitiesRef.current) return;
+    tycoonAudio.playUpgrade();
+    activitiesRef.current = next;
+    setActivities(next);
+  }, []);
+
+  const handleClaimExpedition = useCallback((expeditionId: string) => {
+    const incomePerSec = getTotalAutoIncomePerSec(stateRef.current);
+    const res = claimExpeditionReward(activitiesRef.current, expeditionId, incomePerSec, Date.now());
+    if (!res) return;
+    tycoonAudio.playMilestone();
+    cloudDirtyRef.current = true;
+    activitiesRef.current = res.nextAct;
+    setActivities(res.nextAct);
+    setState((cur) => {
+      const charged = res.bonusFeverCharge > 0 ? addFeverEnergy(cur, res.bonusFeverCharge) : cur;
+      return {
+        ...charged,
+        cash: cur.cash + res.rewardCash,
+        lifetimeCash: cur.lifetimeCash + res.rewardCash,
+        gems: cur.gems + res.rewardGems,
+        adBoostRemaining: Math.min(600, cur.adBoostRemaining + res.bonusTurboSec),
+      };
+    });
+    const summary = `Экспедиция завершена: +${formatMoney(res.rewardCash)} и +${res.rewardGems} 💎!`;
+    setEventRewardBanner(summary);
+    window.setTimeout(() => {
+      setEventRewardBanner((p) => (p === summary ? null : p));
+    }, 3600);
+  }, []);
+
+  const handleOpenVault = useCallback(() => {
+    const incomePerSec = getTotalAutoIncomePerSec(stateRef.current);
+    const outcome = openShiftVault(activitiesRef.current, incomePerSec, Date.now());
+    if (!outcome) return;
+    tycoonAudio.playMilestone();
+    cloudDirtyRef.current = true;
+    activitiesRef.current = outcome.nextAct;
+    setActivities(outcome.nextAct);
+    setState((cur) => {
+      const charged = outcome.feverCharge > 0 ? addFeverEnergy(cur, outcome.feverCharge) : cur;
+      return {
+        ...charged,
+        cash: cur.cash + outcome.cash,
+        lifetimeCash: cur.lifetimeCash + outcome.cash,
+        gems: cur.gems + outcome.gems,
+        adBoostRemaining: Math.min(600, cur.adBoostRemaining + outcome.turboSec),
+      };
+    });
+    const parts: string[] = [];
+    if (outcome.cash > 0) parts.push(`+${formatMoney(outcome.cash)}`);
+    if (outcome.gems > 0) parts.push(`+${outcome.gems} 💎`);
+    if (outcome.turboSec > 0) parts.push(`+${outcome.turboSec}с x2`);
+    if (outcome.feverCharge > 0) parts.push(`+${outcome.feverCharge}% жар`);
+    setLastVaultSummary(`${outcome.label}: ${parts.join(' · ')}`);
   }, []);
 
   const handleActivateFever = useCallback(() => {
@@ -464,30 +767,51 @@ export default function App() {
     setLastCrateDrop({ kind: outcome.kind, label: outcome.label, detail: outcome.detail });
   }, []);
 
-  const handleUnlockStation = useCallback((stationId: string) => {
-    const def = STATIONS.find((s) => s.id === stationId);
-    if (!def) return;
+  const handlePayTax = useCallback(() => {
     cloudDirtyRef.current = true;
     setState((prev) => {
-      const prog = prev.stations[stationId];
-      if (!prog || prog.unlocked || prev.cash < def.unlockCost) return prev;
+      const res = payFactoryTax(prev);
+      if (res.paidAmount <= 0) return prev;
       tycoonAudio.playMilestone();
-      const charged = addFeverEnergy(prev, 8);
-      return {
-        ...charged,
-        cash: prev.cash - def.unlockCost,
-        stations: {
-          ...prev.stations,
-          [stationId]: {
-            ...prog,
-            unlocked: true,
-            level: 1,
-            cycleProgress: 0,
-          },
-        },
-      };
+      const summary = res.fullyPaid
+        ? `Налог оплачен (${formatMoney(res.paidAmount)}) · Бонус +10% «Чистый бизнес»!`
+        : `Внесена часть налога: ${formatMoney(res.paidAmount)}`;
+      setEventRewardBanner(summary);
+      window.setTimeout(() => {
+        setEventRewardBanner((p) => (p === summary ? null : p));
+      }, 3400);
+      return res.next;
     });
   }, []);
+
+  const handleUnlockStation = useCallback(
+    (stationId: string) => {
+      const def = STATIONS.find((s) => s.id === stationId);
+      if (!def) return;
+      cloudDirtyRef.current = true;
+      setState((prev) => {
+        const prog = prev.stations[stationId];
+        if (!prog || prog.unlocked || prev.cash < def.unlockCost) return prev;
+        tycoonAudio.playMilestone();
+        pushFloat(def.floorIndex, 'ОТКРЫТО!', '#4ade80');
+        const charged = addFeverEnergy(prev, 8);
+        return {
+          ...charged,
+          cash: prev.cash - def.unlockCost,
+          stations: {
+            ...prev.stations,
+            [stationId]: {
+              ...prog,
+              unlocked: true,
+              level: 1,
+              cycleProgress: 0,
+            },
+          },
+        };
+      });
+    },
+    [pushFloat],
+  );
 
   const handleUpgradeStation = useCallback(
     (stationId: string) => {
@@ -497,7 +821,7 @@ export default function App() {
       setState((prev) => {
         const prog = prev.stations[stationId];
         if (!prog || !prog.unlocked) return prev;
-        const discount = getStationDiscount(def, prog);
+        const discount = getStationDiscount(def, prog, prev);
         const plan =
           buyMode === 'max'
             ? calcMaxAffordable(def, prog.level, prev.cash, discount)
@@ -505,22 +829,23 @@ export default function App() {
                 count: buyMode,
                 totalCost: calcUpgradeCost(def, prog.level, buyMode, discount),
               };
-        if (plan.count <= 0 || prev.cash < plan.totalCost) return prev;
+        if (plan.count <= 0 || prev.cash + 1e-9 < plan.totalCost) return prev;
 
         const oldMult = getMilestoneMultiplier(prog.level);
         const nextLevel = prog.level + plan.count;
         const newMult = getMilestoneMultiplier(nextLevel);
         if (newMult > oldMult) {
           tycoonAudio.playMilestone();
+          pushFloat(def.floorIndex, `ВЕХА x2! УР.${nextLevel}`, '#fde047');
         } else {
           tycoonAudio.playUpgrade();
+          pushFloat(def.floorIndex, `+${plan.count} УР.`, '#7dd3fc');
         }
-        pulseEventRef.current?.(stationId, 0, true);
         const charged = addFeverEnergy(prev, 6);
 
         return {
           ...charged,
-          cash: prev.cash - plan.totalCost,
+          cash: Math.max(0, prev.cash - plan.totalCost),
           stations: {
             ...prev.stations,
             [stationId]: {
@@ -531,8 +856,43 @@ export default function App() {
         };
       });
     },
-    [buyMode],
+    [buyMode, pushFloat],
   );
+
+  const handleUpgradeAllStations = useCallback(() => {
+    cloudDirtyRef.current = true;
+    setState((prev) => {
+      const res = upgradeAllAffordableStations(prev);
+      if (res.totalLevelsAdded <= 0) return prev;
+      tycoonAudio.playMilestone();
+      const summary = `Прокачано ${res.stationsUpgraded} цехов (+${res.totalLevelsAdded} ур.)!`;
+      setEventRewardBanner(summary);
+      window.setTimeout(() => {
+        setEventRewardBanner((p) => (p === summary ? null : p));
+      }, 3000);
+      return addFeverEnergy(res.next, 12);
+    });
+  }, []);
+
+  const handleBuyPowerPlant = useCallback((plantId: string) => {
+    const curState = stateRef.current;
+    const curPower = powerRef.current;
+    const res = buyPowerPlant(curPower, plantId, curState.cash);
+    if (!res.bought) return;
+    tycoonAudio.playMilestone();
+    cloudDirtyRef.current = true;
+    powerRef.current = res.nextPower;
+    stateRef.current = { ...curState, cash: res.nextCash };
+    setPower(res.nextPower);
+    setState((prev) => ({ ...prev, cash: Math.min(prev.cash, res.nextCash) }));
+  }, []);
+
+  const handleFinishTutorial = useCallback(() => {
+    setTutorialDone(true);
+    try {
+      localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+    } catch {}
+  }, []);
 
   const handleHireManager = useCallback((stationId: string) => {
     const def = STATIONS.find((s) => s.id === stationId);
@@ -610,7 +970,7 @@ export default function App() {
       tycoonAudio.playMilestone();
       return {
         ...prev,
-        rubies: prev.rubies - rc.rubyCost,
+        rubies: roundRubies(prev.rubies - rc.rubyCost),
         rubyUpgrades: [...prev.rubyUpgrades, cheatId],
       };
     });
@@ -635,7 +995,6 @@ export default function App() {
       return {
         ...prev,
         gems: prev.gems + q.rewardGems,
-        rubies: prev.rubies + (q.rewardRubies ?? 0),
         claimedQuests: [...prev.claimedQuests, questId],
       };
     });
@@ -679,8 +1038,9 @@ export default function App() {
     setCloudNote(null);
     try {
       await signInWithGoogle();
+      setCloudNote('Успешный вход через Google ✓');
     } catch (err) {
-      setCloudNote(err instanceof Error ? 'Вход отменён или заблокирован' : 'Ошибка входа');
+      setCloudNote(formatAuthErrorRu(err));
     } finally {
       setCloudBusy(false);
     }
@@ -693,7 +1053,7 @@ export default function App() {
         await syncPublicPlayerProfile(user, stateRef.current, false).catch(() => {});
       }
       await signOutGoogle();
-      setCloudNote('Вы вышли из облака');
+      setCloudNote('Вы вышли из аккаунта');
     } finally {
       setCloudBusy(false);
     }
@@ -709,7 +1069,7 @@ export default function App() {
       cloudDirtyRef.current = false;
       setCloudNote('Сохранено в облако ✓');
     } catch {
-      setCloudNote('Ошибка сохранения в облако');
+      setCloudNote('Ошибка сохранения в облако — прогресс сохранён локально.');
     } finally {
       setCloudBusy(false);
     }
@@ -727,7 +1087,7 @@ export default function App() {
         setCloudNote('В облаке ещё нет сохранения');
       }
     } catch {
-      setCloudNote('Ошибка загрузки из облака');
+      setCloudNote('Ошибка загрузки из облака.');
     } finally {
       setCloudBusy(false);
     }
@@ -739,7 +1099,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `mega-factory-v4-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `mega-factory-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }, []);
@@ -771,6 +1131,10 @@ export default function App() {
         return;
       }
       if (e.code === 'Escape') {
+        if (shopOpen) {
+          setShopOpen(false);
+          return;
+        }
         if (socialModal.open) {
           setSocialModal((p) => ({ ...p, open: false }));
           return;
@@ -792,22 +1156,35 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleStart, settingsOpen, socialModal.open, toggleMute]);
+  }, [handleStart, settingsOpen, shopOpen, socialModal.open, toggleMute]);
 
-  const autoIncomePerSec = getTotalAutoIncomePerSec(state);
+  const powerBoostMult = getPowerBoostMultiplier(state);
+  const powerSaveMult = getPowerSaveMultiplier(state);
+  const powerCapacityKw = getTotalPowerCapacityKw(power, powerBoostMult);
+  const powerDemandKw = getFactoryPowerDemandKw(state.stations);
+  const powerUpkeepPerSec = getTotalPowerUpkeepPerSec(power, powerSaveMult);
+  const powerEff = getPowerEfficiency(powerCapacityKw, powerDemandKw);
+  const powerInfo = {
+    capacityKw: powerCapacityKw,
+    demandKw: powerDemandKw,
+    upkeepPerSec: powerUpkeepPerSec,
+    hasPower: powerEff.hasPower,
+    efficiencyPct: Math.round(powerEff.ratio * 100),
+  };
+
+  const autoIncomePerSec = getTotalAutoIncomePerSec(state) * powerEff.ratio;
   const prestigeMult = getPrestigeMultiplier(state.prestigeStars);
-  const permFever = state.rubyUpgrades.includes('cheat_perm_fever');
-  const feverReady = state.feverEnergy >= 100 && state.feverRemaining <= 0 && !permFever;
-  const feverActive = state.feverRemaining > 0 || permFever;
+  const taxInfo = getTaxStatus(state);
+  const feverReady = state.feverEnergy >= 100 && state.feverRemaining <= 0;
+  const feverActive = state.feverRemaining > 0;
   const unreadMailCount = mail.filter((m) => m.status === 'unread').length;
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden">
-      {/* SELECTABLE ANIMATED OR CLASSIC BACKGROUND */}
-      <AnimatedBackground themeBg={themeBg} />
+      <AnimatedBackground themeBg={themeBg} fpsLimit={fpsLimit} />
+      <ChristmasDecorations showSnow={realistic.particles} showEffects={realistic.effects} />
 
       <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
-        {/* TITLE SCREEN */}
         {phase === 'title' && (
           <TitleScreen
             hasSave={initialLoad.current.hasSave}
@@ -817,11 +1194,11 @@ export default function App() {
           />
         )}
 
-        {/* TOP COMPACT TYCOON RESOURCE BAR */}
-        <header className="workspace-bar-iridescent flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-cyan-400/20 px-2.5 py-1.5 sm:flex-nowrap sm:gap-2 sm:px-4 sm:py-2">
+        {/* TOP FESTIVE RESOURCE BAR */}
+        <header className="workspace-bar-iridescent flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-amber-300/30 px-2.5 pt-3 pb-1.5 sm:flex-nowrap sm:gap-2 sm:px-4 sm:pt-3.5 sm:pb-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 overflow-hidden">
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <Coins className="h-5 w-5 shrink-0 text-amber-400" />
+              <Coins className="h-5 w-5 shrink-0 text-amber-300" />
               <div>
                 <div
                   data-testid="cash-readout"
@@ -831,303 +1208,374 @@ export default function App() {
                 </div>
                 <div
                   data-testid="income-rate"
-                  className="mt-0.5 font-mono-num text-[11px] font-semibold leading-none text-emerald-400 whitespace-nowrap"
+                  className="mt-0.5 font-mono-num text-[11px] font-semibold leading-none text-emerald-300 whitespace-nowrap"
                 >
                   +{formatMoney(autoIncomePerSec)}/с
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5 border-l border-cyan-400/20 pl-2 sm:pl-3 font-mono-num text-[11px] sm:text-xs min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 border-l border-amber-300/25 pl-2 sm:pl-3 font-mono-num text-[11px] sm:text-xs min-w-0 overflow-hidden">
               <span className="flex items-center gap-1 text-emerald-300 whitespace-nowrap shrink-0" title="Кристаллы">
                 <Gem className="h-3.5 w-3.5" /> {formatCompactNumber(state.gems)}
               </span>
               <span
                 className="flex items-center gap-1 font-bold text-rose-300 whitespace-nowrap shrink-0"
                 data-testid="rubies-readout"
-                title="Редкие Рубины"
+                title="Рубины (только с перерождений)"
               >
                 ♦ {formatRubies(state.rubies)}
               </span>
               <span
                 data-testid="prestige-header-readout"
-                className="hidden md:flex items-center gap-1 text-amber-300 whitespace-nowrap truncate max-w-[190px]"
+                className="hidden xl:flex items-center gap-1 text-amber-300 whitespace-nowrap shrink-0"
               >
                 <Star className="h-3.5 w-3.5 shrink-0" /> {formatCompactNumber(state.prestigeStars)} (x{formatMultiplier(prestigeMult)})
               </span>
+              <span
+                className="hidden md:flex xl:hidden items-center gap-1 text-amber-300 whitespace-nowrap shrink-0"
+                title={`Множитель престижа: x${formatMultiplier(prestigeMult)}`}
+              >
+                <Star className="h-3.5 w-3.5 shrink-0" /> {formatCompactNumber(state.prestigeStars)}
+              </span>
+              {taxInfo.status === 'overdue' && (
+                <span className="hidden lg:inline rounded bg-rose-600/85 px-1.5 py-0.5 text-[10px] font-bold text-white shrink-0">
+                  Налог -15%
+                </span>
+              )}
+              {showFps && (
+                <span
+                  data-testid="fps-counter"
+                  className="flex items-center gap-1 rounded bg-black/50 px-1.5 py-0.5 text-[11px] font-bold text-amber-300 shrink-0"
+                >
+                  <Gauge className="h-3 w-3" /> {currentFps}/{fpsLimit}
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Right Controls: Leaderboard/Mail/Chat + Buy Multiplier + Cloud + Audio + Settings + Pause */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <button
-            type="button"
-            data-testid="social-hub-btn"
-            onClick={() => setSocialModal({ open: true, tab: 'leaderboard' })}
-            className="flex min-h-[34px] sm:min-h-[38px] items-center gap-1.5 rounded-lg border border-cyan-300/45 bg-gradient-to-b from-cyan-500/25 to-indigo-600/30 px-2 sm:px-2.5 py-1 text-xs font-extrabold text-cyan-100 hover:border-cyan-300 whitespace-nowrap"
-          >
-            <Trophy className="h-3.5 w-3.5 text-amber-300" />
-            <span className="hidden sm:inline">Рейтинг · Чат</span>
-            {unreadMailCount > 0 && (
-              <span className="rounded bg-rose-500 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-white">
-                {unreadMailCount}
-              </span>
-            )}
-          </button>
+            <button
+              type="button"
+              data-testid="energy-shop-btn"
+              onClick={() => setShopOpen(true)}
+              className={`relative flex min-h-[34px] sm:min-h-[38px] items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-xs font-extrabold whitespace-nowrap ${
+                powerInfo.hasPower ? 'xmas-btn-ice' : 'xmas-btn-red animate-pulse'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5 text-amber-200" />
+              <span className="hidden sm:inline">Магазин</span>
+              {!powerInfo.hasPower && (
+                <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            data-testid="mail-btn"
-            aria-label="Почта"
-            onClick={() => setSocialModal({ open: true, tab: 'mail' })}
-            className="relative hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/25 bg-[#121e3b] text-cyan-200 hover:border-amber-400/50"
-          >
-            <Mail className="h-4 w-4" />
-            {unreadMailCount > 0 && (
-              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-rose-500" />
-            )}
-          </button>
+            <button
+              type="button"
+              data-testid="social-hub-btn"
+              onClick={() => setSocialModal({ open: true, tab: 'leaderboard' })}
+              className="xmas-btn-green flex min-h-[34px] sm:min-h-[38px] items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1 text-xs font-extrabold whitespace-nowrap"
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-200" />
+              <span className="hidden sm:inline">Рейтинг · Чат</span>
+              {unreadMailCount > 0 && (
+                <span className="rounded bg-rose-500 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-white">
+                  {unreadMailCount}
+                </span>
+              )}
+            </button>
 
-          <div
-            className="flex items-center rounded-lg border border-cyan-400/25 bg-[#0e1730] p-0.5"
-            role="group"
-            aria-label="Множитель покупки"
-          >
-            {([1, 10, 'max'] as BuyMode[]).map((m) => (
-              <button
-                key={String(m)}
-                type="button"
-                onClick={() => setBuyMode(m)}
-                className={`min-h-[28px] sm:min-h-[32px] rounded-md px-1.5 sm:px-2 py-0.5 sm:py-1 font-mono-num text-[11px] sm:text-xs font-bold whitespace-nowrap ${
-                  buyMode === m
-                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-[#0f1318] shadow'
-                    : 'text-cyan-100 hover:text-white'
-                }`}
-              >
-                {m === 'max' ? 'MAX' : `x${m}`}
-              </button>
-            ))}
+            <button
+              type="button"
+              data-testid="mail-btn"
+              aria-label="Почта"
+              onClick={() => setSocialModal({ open: true, tab: 'mail' })}
+              className="xmas-btn-dark relative hidden sm:flex h-9 w-9 items-center justify-center rounded-lg"
+            >
+              <Mail className="h-4 w-4" />
+              {unreadMailCount > 0 && (
+                <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-rose-500" />
+              )}
+            </button>
+
+            <div
+              className="flex items-center rounded-lg border border-amber-300/35 bg-[#071f1c] p-0.5"
+              role="group"
+              aria-label="Множитель покупки"
+            >
+              {([1, 10, 'max'] as BuyMode[]).map((m) => (
+                <button
+                  key={String(m)}
+                  type="button"
+                  onClick={() => setBuyMode(m)}
+                  className={`min-h-[28px] sm:min-h-[32px] rounded-md px-1.5 sm:px-2 py-0.5 sm:py-1 font-mono-num text-[11px] sm:text-xs font-bold whitespace-nowrap ${
+                    buyMode === m ? 'xmas-btn-gold' : 'text-emerald-100 hover:text-white'
+                  }`}
+                >
+                  {m === 'max' ? 'MAX' : `x${m}`}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="cloud-btn"
+              aria-label={user ? 'Облако подключено' : 'Войти в облако'}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setSettingsOpen(true);
+              }}
+              className={`hidden md:flex h-9 w-9 items-center justify-center rounded-lg ${
+                user ? 'xmas-btn-green' : 'xmas-btn-ice'
+              }`}
+            >
+              {user ? <Cloud className="h-4 w-4" /> : <CloudOff className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={muted ? 'Включить звук' : 'Выключить звук'}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                toggleMute();
+              }}
+              className="xmas-btn-dark hidden sm:flex h-9 w-9 items-center justify-center rounded-lg"
+            >
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="settings-btn"
+              aria-label="Настройки, реалистичность и FPS"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setSettingsOpen(true);
+              }}
+              className="xmas-btn-red flex h-9 w-9 items-center justify-center rounded-lg"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Пауза и статистика"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setPhase('paused');
+              }}
+              className="xmas-btn-dark flex h-9 w-9 items-center justify-center rounded-lg"
+            >
+              <Pause className="h-4 w-4" />
+            </button>
           </div>
+        </header>
 
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="cloud-btn"
-            aria-label={user ? 'Облако подключено' : 'Войти в облако'}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setSettingsOpen(true);
-            }}
-            className={`hidden md:flex h-9 w-9 items-center justify-center rounded-lg border ${
-              user
-                ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                : 'border-sky-400/35 bg-[#121e3b] text-sky-300 hover:border-sky-400'
-            }`}
-          >
-            {user ? <Cloud className="h-4 w-4" /> : <CloudOff className="h-4 w-4" />}
-          </button>
+        {/* MAIN SPLIT WORKSPACE */}
+        <main className="grid flex-1 min-h-0 grid-rows-[46%_54%] lg:grid-rows-1 lg:grid-cols-[1.35fr_1fr]">
+          <div className="relative min-h-0 overflow-hidden bg-transparent">
+            <FactoryCanvas
+              saveRef={stateRef}
+              floatingEventsRef={floatingEventsRef}
+              realistic={realistic}
+              themeBg={themeBg}
+              fpsLimit={fpsLimit}
+              onFpsUpdate={setCurrentFps}
+              onSelectStation={handleUpgradeStation}
+              onUnlockStation={handleUnlockStation}
+              onTapDrone={handleCatchDrone}
+            />
 
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={muted ? 'Включить звук' : 'Выключить звук'}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              toggleMute();
-            }}
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/25 bg-[#121e3b] text-cyan-100 hover:border-amber-400/50"
-          >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
-
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="settings-btn"
-            aria-label="Настройки, графика и облако"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setSettingsOpen(true);
-            }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/25 bg-[#121e3b] text-cyan-100 hover:border-amber-400/50"
-          >
-            <Settings className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Пауза и статистика"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setPhase('paused');
-            }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/25 bg-[#121e3b] text-cyan-100 hover:border-amber-400/50"
-          >
-            <Pause className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* MAIN SPLIT WORKSPACE */}
-      <main className="grid flex-1 min-h-0 grid-rows-[46%_54%] lg:grid-rows-1 lg:grid-cols-[1.35fr_1fr]">
-        <div className="relative min-h-0 overflow-hidden bg-transparent">
-          <Factory3DCanvas
-            state={state}
-            graphicsQuality={graphicsQuality}
-            themeBg={themeBg}
-            onUnlockFloor={handleUnlockStation}
-            onCatchDrone={handleCatchDrone}
-            onPulseEventRef={pulseEventRef}
-          />
-
-          {/* Top-Left Mega Fever Bar & Interactive 4D Factory Live Event */}
-          <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-2">
-            {feverActive ? (
-              <div className="flex items-center gap-1.5 rounded-lg border border-cyan-300/80 bg-[#091826]/95 px-3 py-1.5 font-mono-num text-xs font-extrabold text-cyan-200 shadow-lg shadow-cyan-500/30">
-                <Zap className="h-4 w-4 text-amber-300" />
-                <span>
-                  {permFever
-                    ? 'ВЕЧНАЯ МЕГА-ЛИХОРАДКА x5'
-                    : `МЕГА-ЛИХОРАДКА x5 · ${Math.ceil(state.feverRemaining)}с`}
-                </span>
-              </div>
-            ) : feverReady ? (
-              <button
-                type="button"
-                data-testid="activate-fever-btn"
-                onClick={handleActivateFever}
-                className="pointer-events-auto flex min-h-[38px] items-center gap-1.5 rounded-lg border border-cyan-200/80 border-b-[3px] border-b-cyan-800 bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 px-3 py-1.5 font-mono-num text-xs font-extrabold text-[#06131f] shadow-lg shadow-cyan-400/35 hover:brightness-110 active:translate-y-[1px]"
-              >
-                <Zap className="h-4 w-4" />
-                <span>МЕГА-ЛИХОРАДКА x5 — ЖМИ!</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-2 rounded-lg border border-sky-400/35 bg-[#0c152e]/95 px-2.5 py-1 shadow">
-                <Zap className="h-3.5 w-3.5 text-cyan-300" />
-                <div className="h-2 w-20 sm:w-24 overflow-hidden rounded-full bg-black/60">
-                  <div
-                    className="h-full bg-gradient-to-r from-sky-400 to-cyan-300"
-                    style={{ width: `${Math.round(state.feverEnergy)}%` }}
-                  />
+            {/* Top-Left Mega Fever Bar & Christmas Live Event (NO 3D/4D labels or camera buttons!) */}
+            <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex flex-col items-start gap-2">
+              {feverActive ? (
+                <div className="flex items-center gap-1.5 rounded-lg border border-amber-300/80 bg-[#1a0f08]/95 px-3 py-1.5 font-mono-num text-xs font-extrabold text-amber-200 shadow-lg">
+                  <Zap className="h-4 w-4 text-amber-300" />
+                  <span>{`МЕГА-ЛИХОРАДКА x5 · ${Math.ceil(state.feverRemaining)}с`}</span>
                 </div>
-                <span className="font-mono-num text-[11px] font-bold text-cyan-200">
-                  x5 · {Math.round(state.feverEnergy)}%
-                </span>
-              </div>
-            )}
-
-            {/* Live Factory Mini-Event Card */}
-            {activeEvent && (
-              <button
-                type="button"
-                data-testid="live-event-btn"
-                onClick={handleTapLiveEvent}
-                className="pointer-events-auto flex flex-col items-start gap-1 rounded-xl border border-rose-300/70 border-b-[3px] border-b-rose-900 bg-gradient-to-r from-rose-600/95 via-fuchsia-600/95 to-amber-500/95 px-3 py-2 text-left text-white shadow-xl shadow-rose-950/50 hover:brightness-110 active:scale-[0.98]"
-              >
-                <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                  <Flame className="h-4 w-4 text-amber-200" />
-                  <span>{activeEvent.title}</span>
-                  <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono-num text-[10px]">
-                    {activeEvent.clicksDone}/{activeEvent.clicksRequired}
+              ) : feverReady ? (
+                <button
+                  type="button"
+                  data-testid="activate-fever-btn"
+                  onClick={handleActivateFever}
+                  className="xmas-btn-gold pointer-events-auto flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono-num text-xs font-extrabold"
+                >
+                  <Zap className="h-4 w-4" />
+                  <span>МЕГА-ЛИХОРАДКА x5 — ЖМИ!</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2 rounded-lg border border-amber-300/35 bg-[#07201d]/92 px-2.5 py-1 shadow">
+                  <Zap className="h-3.5 w-3.5 text-amber-300" />
+                  <div className="h-2 w-20 sm:w-24 overflow-hidden rounded-full bg-black/60">
+                    <div
+                      className="h-full bg-gradient-to-r from-emerald-400 to-amber-300"
+                      style={{ width: `${Math.round(state.feverEnergy)}%` }}
+                    />
+                  </div>
+                  <span className="font-mono-num text-[11px] font-bold text-amber-200">
+                    x5 · {Math.round(state.feverEnergy)}%
                   </span>
                 </div>
-                <div className="text-[11px] font-medium text-amber-100">{activeEvent.subtitle}</div>
-              </button>
-            )}
+              )}
 
-            {eventRewardBanner && (
-              <div className="rounded-lg border border-emerald-300/60 bg-[#071f17]/95 px-3 py-1.5 text-xs font-extrabold text-emerald-300 shadow-lg">
-                {eventRewardBanner}
-              </div>
-            )}
+              {activeEvent && (
+                <button
+                  type="button"
+                  data-testid="live-event-btn"
+                  onClick={handleTapLiveEvent}
+                  className="xmas-btn-red pointer-events-auto flex flex-col items-start gap-1 rounded-xl px-3 py-2 text-left"
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold">
+                    <Flame className="h-4 w-4 text-amber-200" />
+                    <span>{activeEvent.title}</span>
+                    <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono-num text-[10px]">
+                      {activeEvent.clicksDone}/{activeEvent.clicksRequired}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-medium text-amber-100">{activeEvent.subtitle}</div>
+                </button>
+              )}
+
+              {!powerInfo.hasPower && (
+                <button
+                  type="button"
+                  onClick={() => setShopOpen(true)}
+                  className="xmas-btn-red pointer-events-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold animate-pulse shadow-lg"
+                >
+                  <Zap className="h-4 w-4 text-amber-200" />
+                  <span>⚡ Нет энергии — откройте Магазин!</span>
+                </button>
+              )}
+
+              {eventRewardBanner && (
+                <div className="rounded-lg border border-emerald-300/70 bg-[#072419]/95 px-3 py-1.5 text-xs font-extrabold text-emerald-200 shadow-lg">
+                  {eventRewardBanner}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="min-h-0 overflow-hidden">
-          <ManagementPanel
-            state={state}
-            buyMode={buyMode}
-            lastCrateDrop={lastCrateDrop}
-            onUpgradeStation={handleUpgradeStation}
-            onUnlockStation={handleUnlockStation}
-            onHireManager={handleHireManager}
-            onActivateManagerBoost={handleActivateManagerBoost}
-            onBuyUpgrade={handleBuyUpgrade}
-            onBuyRubyCheat={handleBuyRubyCheat}
-            onToggleAutoUpgrader={handleToggleAutoUpgrader}
-            onClaimQuest={handleClaimQuest}
-            onActivateGlobalBoost={handleActivateGlobalBoost}
-            onOpenCrate={handleOpenCrate}
-            onPrestige={handlePrestige}
-          />
-        </div>
-      </main>
+          <div className="min-h-0 overflow-hidden">
+            <ManagementPanel
+              state={state}
+              activities={activities}
+              buyMode={buyMode}
+              powerInfo={powerInfo}
+              lastCrateDrop={lastCrateDrop}
+              lastVaultSummary={lastVaultSummary}
+              onUpgradeStation={handleUpgradeStation}
+              onUpgradeAllStations={handleUpgradeAllStations}
+              onUnlockStation={handleUnlockStation}
+              onHireManager={handleHireManager}
+              onActivateManagerBoost={handleActivateManagerBoost}
+              onBuyUpgrade={handleBuyUpgrade}
+              onBuyRubyCheat={handleBuyRubyCheat}
+              onToggleAutoUpgrader={handleToggleAutoUpgrader}
+              onClaimQuest={handleClaimQuest}
+              onActivateGlobalBoost={handleActivateGlobalBoost}
+              onOpenCrate={handleOpenCrate}
+              onOpenEnergyShop={() => setShopOpen(true)}
+              onPayTax={handlePayTax}
+              onPrestige={handlePrestige}
+              onBuyResource={handleBuyResource}
+              onSellResource={handleSellResource}
+              onStartExpedition={handleStartExpedition}
+              onClaimExpedition={handleClaimExpedition}
+              onOpenVault={handleOpenVault}
+            />
+          </div>
+        </main>
 
-      {/* OFFLINE EARNINGS MODAL */}
-      <OfflineModal
-        open={phase === 'playing' && offlineData.open}
-        secondsAway={offlineData.secondsAway}
-        earned={offlineData.earned}
-        onClaim={(mult) => {
-          tycoonAudio.playMilestone();
-          setState((prev) => ({
-            ...prev,
-            cash: prev.cash + offlineData.earned * mult,
-            lifetimeCash: prev.lifetimeCash + offlineData.earned * mult,
-          }));
-          setOfflineData({ open: false, secondsAway: 0, earned: 0 });
-        }}
-      />
+        <OfflineModal
+          open={phase === 'playing' && offlineData.open}
+          secondsAway={offlineData.secondsAway}
+          earned={offlineData.earned}
+          onClaim={(mult) => {
+            tycoonAudio.playMilestone();
+            setState((prev) => ({
+              ...prev,
+              cash: prev.cash + offlineData.earned * mult,
+              lifetimeCash: prev.lifetimeCash + offlineData.earned * mult,
+            }));
+            setOfflineData({ open: false, secondsAway: 0, earned: 0 });
+          }}
+        />
 
-      {/* SOCIAL HUB: LEADERBOARD, MAIL, CHAT + TRADE */}
-      <SocialHubModal
-        open={socialModal.open}
-        initialTab={socialModal.tab}
-        user={user}
-        state={state}
-        mail={mail}
-        friendships={friendships}
-        onSignInGoogle={handleSignInGoogle}
-        onAcceptTradeAsBuyer={handleAcceptTradeAsBuyer}
-        onClose={() => setSocialModal((p) => ({ ...p, open: false }))}
-      />
+        <SocialHubModal
+          open={socialModal.open}
+          initialTab={socialModal.tab}
+          user={user}
+          state={state}
+          mail={mail}
+          friendships={friendships}
+          onSignInGoogle={handleSignInGoogle}
+          onAcceptTradeAsBuyer={handleAcceptTradeAsBuyer}
+          onClose={() => setSocialModal((p) => ({ ...p, open: false }))}
+        />
 
-      {/* SETTINGS, THEMES & CLOUD SAVE MODAL */}
-      <SettingsModal
-        open={settingsOpen}
-        graphicsQuality={graphicsQuality}
-        themeBg={themeBg}
-        muted={muted}
-        user={user}
-        cloudBusy={cloudBusy}
-        cloudNote={cloudNote}
-        onChangeGraphics={handleChangeGraphics}
-        onChangeThemeBg={handleChangeThemeBg}
-        onToggleMute={toggleMute}
-        onSignInGoogle={handleSignInGoogle}
-        onSignOutGoogle={handleSignOutGoogle}
-        onPushCloud={handlePushCloud}
-        onPullCloud={handlePullCloud}
-        onDownloadBackup={handleDownloadBackup}
-        onClose={() => setSettingsOpen(false)}
-      />
+        <SettingsModal
+          open={settingsOpen}
+          graphicsQuality={graphicsQuality}
+          realistic={realistic}
+          fpsLimit={fpsLimit}
+          showFps={showFps}
+          currentFps={currentFps}
+          themeBg={themeBg}
+          muted={muted}
+          user={user}
+          cloudBusy={cloudBusy}
+          cloudNote={cloudNote}
+          onChangeGraphics={handleChangeGraphics}
+          onChangeRealistic={handleChangeRealistic}
+          onChangeFpsLimit={handleChangeFpsLimit}
+          onToggleShowFps={handleToggleShowFps}
+          onChangeThemeBg={handleChangeThemeBg}
+          onToggleMute={toggleMute}
+          onSignInGoogle={handleSignInGoogle}
+          onSignOutGoogle={handleSignOutGoogle}
+          onPushCloud={handlePushCloud}
+          onPullCloud={handlePullCloud}
+          onDownloadBackup={handleDownloadBackup}
+          onClose={() => setSettingsOpen(false)}
+        />
 
-      {/* PAUSE & STATS MODAL */}
-      <PauseModal
-        open={phase === 'paused'}
-        cash={state.cash}
-        lifetimeCash={state.lifetimeCash}
-        prestigeStars={state.prestigeStars}
-        totalClicks={state.totalClicks}
-        onResume={() => setPhase('playing')}
-        onOpenSettings={() => {
-          setPhase('playing');
-          setSettingsOpen(true);
-        }}
-        onResetSave={handleResetSave}
-        onBackToTitle={() => setPhase('title')}
-      />
+        <EnergyShopScene
+          open={shopOpen}
+          cash={state.cash}
+          power={power}
+          capacityKw={powerCapacityKw}
+          demandKw={powerDemandKw}
+          upkeepPerSec={powerUpkeepPerSec}
+          boostMult={powerBoostMult}
+          hasPower={powerEff.hasPower}
+          efficiencyPct={powerInfo.efficiencyPct}
+          onBuyPlant={handleBuyPowerPlant}
+          onClose={() => setShopOpen(false)}
+        />
+
+        <TutorialRobot4D
+          visible={phase === 'playing' && !shopOpen && !socialModal.open && !settingsOpen && !tutorialDone}
+          onFinish={handleFinishTutorial}
+        />
+
+        <PauseModal
+          open={phase === 'paused'}
+          cash={state.cash}
+          lifetimeCash={state.lifetimeCash}
+          prestigeStars={state.prestigeStars}
+          totalClicks={state.totalClicks}
+          onResume={() => setPhase('playing')}
+          onOpenSettings={() => {
+            setPhase('playing');
+            setSettingsOpen(true);
+          }}
+          onResetSave={handleResetSave}
+          onBackToTitle={() => setPhase('title')}
+        />
       </div>
     </div>
   );

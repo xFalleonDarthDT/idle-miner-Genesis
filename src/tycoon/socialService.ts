@@ -172,7 +172,7 @@ function parseSnapshot(raw: unknown): FactorySnapshot {
   return {
     stations: sanitizeStations(obj.stations),
     purchasedUpgrades: Array.isArray(obj.purchasedUpgrades)
-      ? obj.purchasedUpgrades.filter((x): x is string => typeof x === 'string').slice(0, 48)
+      ? obj.purchasedUpgrades.filter((x): x is string => typeof x === 'string').slice(0, 64)
       : [],
     prestigeStars: Math.max(0, Number(obj.prestigeStars) || 0),
     unlockedCount: Math.max(0, Number(obj.unlockedCount) || 1),

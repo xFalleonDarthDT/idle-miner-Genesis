@@ -42,20 +42,7 @@ service cloud.firestore {
 
     function isValidStationMap(stations) {
       return stations is map
-        && stations.keys().hasOnly([
-          'quarry',
-          'crusher',
-          'smelter',
-          'assembly',
-          'logistics',
-          'reactor',
-          'cryo',
-          'plasma',
-          'nanoforge',
-          'gravport',
-          'orbital',
-          'singularity'
-        ]);
+        && stations.size() <= 60;
     }
 
     function isValidFactorySnapshot(snap) {
@@ -77,7 +64,7 @@ service cloud.firestore {
           'rubyValuation'
         ])
         && isValidStationMap(snap.stations)
-        && isStringList(snap.purchasedUpgrades, 48)
+        && isStringList(snap.purchasedUpgrades, 64)
         && isNonNegNum(snap.prestigeStars)
         && isNonNegNum(snap.unlockedCount)
         && isNonNegNum(snap.totalLevels)
@@ -123,6 +110,9 @@ service cloud.firestore {
           'cratesOpened',
           'nextFreeCrateAt',
           'autoUpgradeEnabled',
+          'taxOwed',
+          'taxCycleSeconds',
+          'taxPaidCount',
           'purchasedUpgrades',
           'rubyUpgrades',
           'claimedQuests',
@@ -147,8 +137,11 @@ service cloud.firestore {
         && isNonNegNum(data.cratesOpened)
         && isNonNegNum(data.nextFreeCrateAt)
         && data.autoUpgradeEnabled is bool
+        && (!('taxOwed' in data) || isNonNegNum(data.taxOwed))
+        && (!('taxCycleSeconds' in data) || isNonNegNum(data.taxCycleSeconds))
+        && (!('taxPaidCount' in data) || isNonNegNum(data.taxPaidCount))
         && isNonNegNum(data.lastSavedAt)
-        && isStringList(data.purchasedUpgrades, 48)
+        && isStringList(data.purchasedUpgrades, 64)
         && isStringList(data.rubyUpgrades, 16)
         && isStringList(data.claimedQuests, 32)
         && isValidStationMap(data.stations)
@@ -346,6 +339,9 @@ service cloud.firestore {
           'cratesOpened',
           'nextFreeCrateAt',
           'autoUpgradeEnabled',
+          'taxOwed',
+          'taxCycleSeconds',
+          'taxPaidCount',
           'purchasedUpgrades',
           'rubyUpgrades',
           'claimedQuests',

@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { THEME_BACKGROUNDS, type ThemeBackgroundId } from '../tycoon/economy';
+import { THEME_BACKGROUNDS, type FpsLimit, type ThemeBackgroundId } from '../tycoon/economy';
 
 interface AnimatedBackgroundProps {
   themeBg: ThemeBackgroundId;
+  fpsLimit?: FpsLimit;
 }
 
-export function AnimatedBackground({ themeBg }: AnimatedBackgroundProps) {
+export function AnimatedBackground({ themeBg, fpsLimit = 60 }: AnimatedBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeDef = THEME_BACKGROUNDS.find((t) => t.id === themeBg) ?? THEME_BACKGROUNDS[0];
 
@@ -17,6 +18,7 @@ export function AnimatedBackground({ themeBg }: AnimatedBackgroundProps) {
 
     const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const isAnimated =
+      themeBg === 'christmas' ||
       themeBg === 'hacker' ||
       themeBg === 'cosmos' ||
       themeBg === 'cyber_synth' ||
@@ -27,11 +29,9 @@ export function AnimatedBackground({ themeBg }: AnimatedBackgroundProps) {
     let rafId = 0;
     let lastDraw = 0;
 
-    // Hacker Matrix columns
-    const chars = '0123456789ABCDEF♦₽★4DXYZ$#%@';
+    const chars = '0123456789ABCDEF♦₽★XYZ$#%@';
     let drops: number[] = [];
 
-    // Cosmos stars
     const stars = Array.from({ length: 110 }, (_, i) => ({
       x: ((i * 73) % 1000) / 1000,
       y: ((i * 197) % 1000) / 1000,
@@ -40,7 +40,15 @@ export function AnimatedBackground({ themeBg }: AnimatedBackgroundProps) {
       phase: i * 0.9,
     }));
 
-    // Lava embers
+    const flakes = Array.from({ length: 60 }, (_, i) => ({
+      x: ((i * 61) % 1000) / 1000,
+      y: ((i * 149) % 1000) / 1000,
+      r: 1.1 + (i % 4) * 0.75,
+      vy: 0.03 + (i % 5) * 0.012,
+      drift: 0.012 + (i % 3) * 0.007,
+      phase: i * 1.1,
+    }));
+
     const embers = Array.from({ length: 48 }, (_, i) => ({
       x: ((i * 89) % 1000) / 1000,
       y: ((i * 131) % 1000) / 1000,
@@ -64,11 +72,86 @@ export function AnimatedBackground({ themeBg }: AnimatedBackgroundProps) {
 
     let gridOffset = 0;
 
+    const minInterval = fpsLimit >= 240 ? 0 : fpsLimit >= 120 ? 6 : 14;
+
     const renderFrame = (now: number) => {
       rafId = window.requestAnimationFrame(renderFrame);
       if (prefersReducedMotion && lastDraw > 0) return;
-      if (now - lastDraw < 42) return; // ~24fps to save GPU for 3D WebGL
+      if (minInterval > 0 && now - lastDraw < minInterval) return;
       lastDraw = now;
+
+      if (themeBg === 'christmas') {
+        const t = now * 0.001;
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, '#041421');
+        grad.addColorStop(0.55, '#072a25');
+        grad.addColorStop(1, '#091a20');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Northern aurora waves
+        const aurora = ctx.createLinearGradient(0, 0, width, height * 0.45);
+        aurora.addColorStop(0, 'rgba(16, 185, 129, 0.06)');
+        aurora.addColorStop(0.4, `rgba(52, 211, 153, ${0.14 + 0.05 * Math.sin(t * 0.9)})`);
+        aurora.addColorStop(0.75, `rgba(56, 189, 248, ${0.12 + 0.04 * Math.cos(t * 0.7)})`);
+        aurora.addColorStop(1, 'rgba(239, 68, 68, 0.06)');
+        ctx.fillStyle = aurora;
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.08);
+        ctx.bezierCurveTo(
+          width * 0.3,
+          height * (0.2 + Math.sin(t * 0.7) * 0.04),
+          width * 0.7,
+          height * (0.04 + Math.cos(t * 0.6) * 0.04),
+          width,
+          height * 0.16,
+        );
+        ctx.lineTo(width, height * 0.42);
+        ctx.lineTo(0, height * 0.42);
+        ctx.closePath();
+        ctx.fill();
+
+        // Twinkling stars
+        for (let i = 0; i < 65; i++) {
+          const s = stars[i];
+          const alpha = 0.35 + 0.55 * Math.sin(t * 2.2 + s.phase);
+          ctx.fillStyle = `rgba(224, 242, 254, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x * width, s.y * height * 0.6, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Snowy pine forest silhouettes at bottom
+        ctx.fillStyle = '#06201b';
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        const trees = Math.max(8, Math.floor(width / 90));
+        for (let i = 0; i <= trees; i++) {
+          const tx = (i / trees) * width;
+          const th = 70 + (i % 3) * 32;
+          ctx.lineTo(tx - 28, height - 18);
+          ctx.lineTo(tx, height - th);
+          ctx.lineTo(tx + 28, height - 18);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snowdrift floor rim
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+        ctx.fillRect(0, height - 16, width, 16);
+
+        // Snowflakes
+        ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
+        for (const f of flakes) {
+          const fy = ((f.y + t * f.vy) % 1) * height;
+          const fx = ((f.x + Math.sin(t * 0.8 + f.phase) * f.drift + 1) % 1) * width;
+          ctx.beginPath();
+          ctx.arc(fx, fy, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return;
+      }
 
       if (themeBg === 'hacker') {
         ctx.fillStyle = 'rgba(3, 17, 9, 0.22)';
@@ -158,7 +241,6 @@ export function AnimatedBackground({ themeBg }: AnimatedBackgroundProps) {
         return;
       }
 
-      // Static or CSS-driven themes clear canvas once
       ctx.clearRect(0, 0, width, height);
     };
 
@@ -172,10 +254,12 @@ export function AnimatedBackground({ themeBg }: AnimatedBackgroundProps) {
       window.removeEventListener('resize', resize);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [themeBg]);
+  }, [themeBg, fpsLimit]);
 
   const bgGradientStyle =
-    themeBg === 'hacker'
+    themeBg === 'christmas'
+      ? 'bg-gradient-to-b from-[#041421] via-[#072a25] to-[#091a20]'
+      : themeBg === 'hacker'
       ? 'bg-[#031109]'
       : themeBg === 'cosmos'
       ? 'bg-gradient-to-br from-[#040615] via-[#0b102c] to-[#140c30]'

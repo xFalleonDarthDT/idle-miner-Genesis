@@ -15,7 +15,7 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background: linear-gradient(135deg, #0b132b 0%, #161032 50%, #0a1f28 100%);
+    background: linear-gradient(155deg, #051923 0%, #092722 50%, #081520 100%);
     color: #f5f5f4;
     font-family: var(--font-body);
     -webkit-tap-highlight-color: transparent;
@@ -39,15 +39,120 @@
 
 .workspace-iridescent {
   background:
-    radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.16), transparent 42%),
-    radial-gradient(circle at 86% 24%, rgba(232, 121, 249, 0.14), transparent 46%),
-    radial-gradient(circle at 46% 88%, rgba(16, 185, 129, 0.14), transparent 48%),
-    linear-gradient(145deg, #0c1428 0%, #171230 52%, #0a1e26 100%);
+    radial-gradient(circle at 12% 14%, rgba(16, 185, 129, 0.16), transparent 42%),
+    radial-gradient(circle at 86% 24%, rgba(239, 68, 68, 0.14), transparent 46%),
+    radial-gradient(circle at 46% 88%, rgba(250, 204, 21, 0.10), transparent 48%),
+    linear-gradient(145deg, #061d22 0%, #0c2620 52%, #131129 100%);
 }
 
 .workspace-bar-iridescent {
   background:
-    linear-gradient(90deg, rgba(14, 24, 48, 0.96) 0%, rgba(29, 19, 54, 0.96) 50%, rgba(10, 31, 42, 0.96) 100%);
+    linear-gradient(90deg, rgba(10, 34, 28, 0.97) 0%, rgba(36, 14, 22, 0.97) 50%, rgba(8, 29, 34, 0.97) 100%);
+}
+
+/* === Christmas Festive Buttons & Snow-Caps === */
+.xmas-btn-red {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border: 1px solid rgba(254, 202, 202, 0.65);
+  border-bottom: 3px solid #7f1d1d;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(185, 28, 28, 0.35);
+}
+.xmas-btn-red:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.xmas-btn-red:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.xmas-btn-green {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border: 1px solid rgba(220, 252, 231, 0.65);
+  border-bottom: 3px solid #14532d;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48), 0 4px 12px rgba(21, 128, 61, 0.35);
+}
+.xmas-btn-green:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.xmas-btn-green:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.xmas-btn-gold {
+  background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
+  border: 1px solid rgba(254, 249, 195, 0.85);
+  border-bottom: 3px solid #78350f;
+  color: #1c1003;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 4px 12px rgba(217, 119, 6, 0.35);
+}
+.xmas-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.xmas-btn-gold:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.xmas-btn-ice {
+  background: linear-gradient(180deg, #e0f2fe 0%, #38bdf8 55%, #0284c7 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-bottom: 3px solid #0c4a6e;
+  color: #062133;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 4px 12px rgba(56, 189, 248, 0.3);
+}
+.xmas-btn-ice:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.xmas-btn-ice:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.xmas-btn-dark {
+  background: linear-gradient(180deg, rgba(16, 48, 42, 0.96) 0%, rgba(11, 27, 30, 0.98) 100%);
+  border: 1px solid rgba(186, 230, 253, 0.35);
+  border-bottom: 2px solid rgba(15, 23, 42, 0.95);
+  color: #f0f9ff;
+  box-shadow: inset 0 1px 0 rgba(240, 249, 255, 0.25);
+}
+.xmas-btn-dark:hover:not(:disabled) {
+  border-color: rgba(253, 224, 71, 0.65);
+  color: #ffffff;
+}
+
+.xmas-snow-cap {
+  position: relative;
+}
+.xmas-snow-cap::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 8px;
+  right: 8px;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.84); }
+}
+
+.xmas-bulb {
+  animation: xmas-twinkle 1.8s ease-in-out infinite;
+}
+
+@keyframes xmas-snowfall {
+  0% { transform: translateY(-10vh) translateX(0); opacity: 0; }
+  10% { opacity: 0.9; }
+  90% { opacity: 0.75; }
+  100% { transform: translateY(105vh) translateX(28px); opacity: 0; }
+}
+
+.xmas-flake {
+  animation: xmas-snowfall linear infinite;
 }
 
 .tycoon-scroll::-webkit-scrollbar {
@@ -59,8 +164,272 @@
 }
 
 .tycoon-scroll::-webkit-scrollbar-thumb {
-  background: rgba(103, 232, 249, 0.25);
+  background: rgba(253, 224, 71, 0.35);
   border-radius: 9999px;
+}
+
+/* === Unique Iridescent Workshop Card Effects & 10 Textures === */
+@keyframes card-shimmer-sweep {
+  0% { transform: translateX(-130%) skewX(-20deg); opacity: 0; }
+  25% { opacity: 0.42; }
+  55% { opacity: 0.14; }
+  100% { transform: translateX(220%) skewX(-20deg); opacity: 0; }
+}
+
+@keyframes card-rainbow-border {
+  0%, 100% { filter: hue-rotate(0deg); }
+  50% { filter: hue-rotate(28deg); }
+}
+
+.station-card-fx {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.station-card-fx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.34;
+}
+
+.station-card-fx::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 38%,
+    rgba(253, 224, 71, 0.25) 55%,
+    rgba(56, 189, 248, 0.22) 72%,
+    transparent 100%
+  );
+  animation: card-shimmer-sweep 5.2s ease-in-out infinite;
+  animation-delay: var(--shimmer-delay, 0s);
+}
+
+.station-card-fx:hover {
+  transform: translateY(-1px);
+}
+
+.station-card-legendary {
+  animation: card-rainbow-border 8s ease-in-out infinite;
+}
+
+.card-tex-stripes::before {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.16) 0px,
+    rgba(255, 255, 255, 0.16) 6px,
+    transparent 6px,
+    transparent 16px
+  );
+}
+
+.card-tex-prism::before {
+  background-image:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.18) 25%, transparent 25%),
+    linear-gradient(235deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%),
+    linear-gradient(55deg, rgba(0, 0, 0, 0.18) 25%, transparent 25%);
+  background-size: 28px 28px;
+}
+
+.card-tex-honeycomb::before {
+  background-image:
+    radial-gradient(circle at 0% 50%, rgba(255, 255, 255, 0.2) 1px, transparent 1.5px),
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.2) 1px, transparent 1.5px),
+    linear-gradient(60deg, rgba(255, 255, 255, 0.08) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.08) 75%);
+  background-size: 22px 22px;
+}
+
+.card-tex-circuit::before {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.32) 1.5px, transparent 2px);
+  background-size: 24px 24px, 24px 24px, 48px 48px;
+}
+
+.card-tex-starfield::before {
+  background-image:
+    radial-gradient(circle at 15% 25%, rgba(255, 255, 255, 0.55) 1.2px, transparent 2.2px),
+    radial-gradient(circle at 75% 18%, rgba(253, 224, 71, 0.55) 1.4px, transparent 2.4px),
+    radial-gradient(circle at 42% 72%, rgba(186, 230, 253, 0.55) 1.1px, transparent 2.2px),
+    radial-gradient(circle at 86% 68%, rgba(255, 255, 255, 0.45) 1.2px, transparent 2.4px),
+    radial-gradient(circle at 22% 84%, rgba(244, 114, 182, 0.45) 1.3px, transparent 2.3px);
+  background-size: 110px 76px;
+}
+
+.card-tex-waves::before {
+  background-image:
+    repeating-radial-gradient(circle at 12% 110%, rgba(255, 255, 255, 0.14) 0, rgba(255, 255, 255, 0.14) 2px, transparent 2px, transparent 14px);
+}
+
+.card-tex-carbon::before {
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.22) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.22) 75%);
+  background-size: 12px 12px;
+}
+
+.card-tex-dots::before {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.34) 1.3px, transparent 1.5px),
+    radial-gradient(rgba(253, 224, 71, 0.22) 1px, transparent 1.5px);
+  background-size: 16px 16px, 24px 24px;
+  background-position: 0 0, 8px 8px;
+}
+
+.card-tex-brushed::before {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.11) 0px,
+    rgba(255, 255, 255, 0.11) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+}
+
+.card-tex-chequered::before {
+  background-image: conic-gradient(
+    rgba(255, 255, 255, 0.12) 25%,
+    transparent 0 50%,
+    rgba(255, 255, 255, 0.12) 0 75%,
+    transparent 0
+  );
+  background-size: 18px 18px;
+}
+
+/* === V5.0 Live Card Particles, Animated SVG Motifs, Manager Frames, Energy Shop & 4D Robot === */
+@keyframes card-part-rise {
+  0% { transform: translateY(14px) scale(0.6); opacity: 0; }
+  22% { opacity: 0.92; }
+  80% { opacity: 0.65; }
+  100% { transform: translateY(-48px) translateX(8px) scale(1.1); opacity: 0; }
+}
+
+@keyframes card-part-drift {
+  0% { transform: translateY(-10px) translateX(-4px) rotate(0deg); opacity: 0; }
+  20% { opacity: 0.9; }
+  85% { opacity: 0.6; }
+  100% { transform: translateY(54px) translateX(14px) rotate(180deg); opacity: 0; }
+}
+
+@keyframes card-part-twinkle {
+  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.25; }
+  50% { transform: scale(1.25) rotate(90deg); opacity: 1; }
+}
+
+@keyframes card-part-pulse-orb {
+  0%, 100% { transform: translate(0, 0) scale(0.85); opacity: 0.35; }
+  50% { transform: translate(6px, -8px) scale(1.22); opacity: 0.85; }
+}
+
+@keyframes card-part-bolt {
+  0%, 82%, 100% { opacity: 0; transform: scaleY(0.5); }
+  86% { opacity: 1; transform: scaleY(1.1); }
+  92% { opacity: 0.25; }
+  96% { opacity: 0.95; }
+}
+
+.card-pt-rise { animation: card-part-rise linear infinite; }
+.card-pt-drift { animation: card-part-drift linear infinite; }
+.card-pt-twinkle { animation: card-part-twinkle ease-in-out infinite; }
+.card-pt-orb { animation: card-part-pulse-orb ease-in-out infinite; }
+.card-pt-bolt { animation: card-part-bolt ease-in-out infinite; }
+
+@keyframes svg-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes svg-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes svg-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes svg-radar-ping {
+  0% { transform: scale(0.35); opacity: 0.95; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes svg-flame-flicker {
+  0%, 100% { transform: scaleY(1) scaleX(1); opacity: 0.9; }
+  50% { transform: scaleY(1.12) scaleX(0.92); opacity: 1; }
+}
+@keyframes card-scanline-move {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(420%); }
+}
+
+.motif-spin { animation: svg-spin-slow 12s linear infinite; transform-origin: center; }
+.motif-spin-fast { animation: svg-spin-slow 6s linear infinite; transform-origin: center; }
+.motif-spin-rev { animation: svg-spin-rev 9s linear infinite; transform-origin: center; }
+.motif-bob { animation: svg-bob 2.8s ease-in-out infinite; }
+.motif-radar { animation: svg-radar-ping 2.6s ease-out infinite; transform-origin: center; }
+.motif-flame { animation: svg-flame-flicker 1.2s ease-in-out infinite; transform-origin: center bottom; }
+
+.card-scanline-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 18px;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  animation: card-scanline-move 4.4s linear infinite;
+}
+
+.mgr-frame-speed {
+  background-image:
+    repeating-linear-gradient(108deg, rgba(56, 189, 248, 0.11) 0 4px, transparent 4px 18px);
+}
+.mgr-frame-discount {
+  background-image:
+    radial-gradient(circle at 88% 18%, rgba(74, 222, 128, 0.22), transparent 40%),
+    linear-gradient(135deg, rgba(20, 83, 45, 0.35), rgba(6, 78, 59, 0.25));
+}
+.mgr-frame-profit {
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(250, 204, 21, 0.24), transparent 42%),
+    linear-gradient(135deg, rgba(120, 53, 15, 0.28), rgba(131, 24, 67, 0.24));
+}
+
+@keyframes robot-float-4d {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-7px) rotate(1.5deg); }
+}
+
+.robot-4d-float {
+  animation: robot-float-4d 3.4s ease-in-out infinite;
+}
+
+@keyframes energy-pulse-soft {
+  0%, 100% { opacity: 0.65; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+.energy-pulse {
+  animation: energy-pulse-soft 3.6s ease-in-out infinite;
+}
+
+@keyframes power-blade-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.power-blade-spin {
+  animation: power-blade-spin 4.2s linear infinite;
+  transform-origin: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

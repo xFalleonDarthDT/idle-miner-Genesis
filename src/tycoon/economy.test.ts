@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_REALISTIC_SETTINGS,
+  PRESTIGE_RUBY_REWARD,
+  QUESTS,
   RUBY_CHEATS,
   STATIONS,
+  TAX_FORECLOSURE_SECONDS,
+  TAX_PENALTY_SECONDS,
+  THEME_BACKGROUNDS,
+  UPGRADES,
   activateMegaFever,
   addFeverEnergy,
   applyAutoUpgradeTick,
@@ -18,30 +25,64 @@ import {
   formatDuration,
   formatMoney,
   formatMultiplier,
+  formatOnlineCountdown,
   formatRubies,
+  getFeverDurationSeconds,
   getGlobalCashMultiplier,
   getMilestoneMultiplier,
+  getPowerBoostMultiplier,
+  getPowerSaveMultiplier,
   getStationEffectiveCycleSeconds,
+  getTaxRateMultiplier,
+  getTaxStatus,
   getTotalAutoIncomePerSec,
   getTycoonRank,
+  hasUpgradeAllUnlocked,
   openLuckyCrate,
+  payFactoryTax,
   performPrestigeReset,
+  performTaxForeclosureReset,
+  rollFactoryLiveEvent,
   stepTycoonSimulation,
+  upgradeAllAffordableStations,
 } from './economy';
 
-test('V3.0 has 12 unique workshops across floors 0..11', () => {
-  assert.equal(STATIONS.length, 12);
+test('Factory has 50 unique workshops and 50 managers across floors 0..49', () => {
+  assert.equal(STATIONS.length, 50);
   const ids = new Set(STATIONS.map((s) => s.id));
-  assert.equal(ids.size, 12);
+  assert.equal(ids.size, 50);
+  const managers = new Set(STATIONS.map((s) => s.managerName));
+  assert.equal(managers.size, 50);
   assert.equal(STATIONS[11].id, 'singularity');
+  assert.equal(STATIONS[49].floorIndex, 49);
+  assert.ok(UPGRADES.length >= 30);
 });
 
-test('formatMoney, compact numbers, multipliers, rubies and duration format cleanly', () => {
+test('Christmas theme is default first theme and realistic toggles default on', () => {
+  assert.equal(THEME_BACKGROUNDS[0].id, 'christmas');
+  assert.deepEqual(DEFAULT_REALISTIC_SETTINGS, {
+    graphics: true,
+    particles: true,
+    shadows: true,
+    effects: true,
+    shimmer: true,
+  });
+});
+
+test('Hardcore V5.0 start yields 0.01 per cycle and formats decimals accurately', () => {
+  assert.equal(STATIONS[0].baseOutput, 0.01);
   assert.equal(formatMoney(0), '0 ₽');
+  assert.equal(formatMoney(0.01), '0.01 ₽');
+  assert.equal(formatMoney(0.25), '0.25 ₽');
   assert.equal(formatMoney(450), '450 ₽');
   assert.equal(formatMoney(1250), '1.25K ₽');
   assert.equal(formatMoney(25_400_000), '25.4M ₽');
   assert.equal(formatCompactNumber(1_540_000), '1.54M');
+  assert.equal(formatCompactNumber(1.968e59), '197Ocd');
+  assert.equal(formatMoney(5.798e63), '5.80Vg ₽');
+  assert.ok(formatCompactNumber(1.23e150).length <= 9);
+  assert.equal(formatCompactNumber(1.23e150), '1.23e150');
+  assert.ok(formatMultiplier(9.87e140).length <= 9);
   assert.equal(formatMultiplier(1.25), '1.25');
   assert.equal(formatMultiplier(312_500), '313K');
   assert.equal(formatRubies(0), '0');
@@ -49,6 +90,39 @@ test('formatMoney, compact numbers, multipliers, rubies and duration format clea
   assert.equal(formatRubies(2), '2');
   assert.equal(formatDuration(45), '45с');
   assert.equal(formatDuration(3665), '1ч 01м');
+  assert.equal(formatOnlineCountdown(30 * 86400), '30д 0ч');
+});
+
+test('Varied upgrades overhaul includes diverse kinds and 400-gem Upgrade All unlock', () => {
+  const kinds = new Set(UPGRADES.map((u) => u.kind));
+  assert.ok(kinds.has('profit_mult'));
+  assert.ok(kinds.has('speed_mult'));
+  assert.ok(kinds.has('discount'));
+  assert.ok(kinds.has('power_save'));
+  assert.ok(kinds.has('power_boost'));
+  assert.ok(kinds.has('tax_cut'));
+  assert.ok(kinds.has('fever_charge'));
+  assert.ok(kinds.has('upgrade_all'));
+
+  const upgAll = UPGRADES.find((u) => u.id === 'upgrade_all_master');
+  assert.ok(upgAll);
+  assert.equal(upgAll.currency, 'gems');
+  assert.equal(upgAll.cost, 400);
+
+  let s = createInitialSaveState(1000);
+  s.cash = 100;
+  assert.equal(hasUpgradeAllUnlocked(s), false);
+  assert.equal(upgradeAllAffordableStations(s).totalLevelsAdded, 0);
+
+  s.purchasedUpgrades = ['upgrade_all_master', 'led_lighting', 'copper_cables', 'tax_accountant'];
+  assert.equal(hasUpgradeAllUnlocked(s), true);
+  assert.ok(getPowerSaveMultiplier(s) < 1);
+  assert.ok(getPowerBoostMultiplier(s) > 1);
+  assert.ok(getTaxRateMultiplier(s) < 1);
+
+  const bulk = upgradeAllAffordableStations(s);
+  assert.ok(bulk.totalLevelsAdded > 0);
+  assert.ok(bulk.next.stations.quarry.level > 1);
 });
 
 test('bulk upgrade cost matches sum of single upgrades and calcMaxAffordable fits budget', () => {
@@ -70,9 +144,8 @@ test('milestone multipliers double at 10 and 25', () => {
   assert.equal(getMilestoneMultiplier(25), 4);
 });
 
-test('V3.0 unlocked workshops auto-produce without manager AND gain speed as level rises', () => {
+test('unlocked workshops auto-produce without manager AND gain speed as level rises', () => {
   const state = createInitialSaveState(1000);
-  // Even without hiring a manager, floor 1 (quarry) runs automatically
   const autoRateLvl1 = getTotalAutoIncomePerSec(state);
   assert.ok(autoRateLvl1 > 0);
 
@@ -82,7 +155,7 @@ test('V3.0 unlocked workshops auto-produce without manager AND gain speed as lev
     { ...state.stations.quarry, level: 50 },
     state,
   );
-  assert.ok(cycleLvl50 < cycleLvl1, 'Upgrading workshop level should shorten cycle time');
+  assert.ok(cycleLvl50 < cycleLvl1);
 
   const stepped = stepTycoonSimulation(
     {
@@ -97,6 +170,56 @@ test('V3.0 unlocked workshops auto-produce without manager AND gain speed as lev
   assert.ok(stepped.earned > 0);
   assert.ok(stepped.completedStationIds.includes('quarry'));
   assert.ok(stepped.next.playTimeSeconds > 0);
+  assert.ok(stepped.next.taxOwed > 0, 'Production should accrue state factory tax');
+  const steppedNoPower = stepTycoonSimulation(
+    {
+      ...state,
+      stations: {
+        ...state.stations,
+        quarry: { ...state.stations.quarry, cycleProgress: 0.95 },
+      },
+    },
+    0.2,
+    0,
+    5,
+  );
+  assert.equal(steppedNoPower.earned, 0, 'Factory must halt with 0 power efficiency');
+  assert.ok(steppedNoPower.next.cash >= 0, 'Power upkeep must never drive cash negative');
+});
+
+test('State Factory Tax penalizes overdue, wipes after 30 ONLINE days, and grants +10% when paid', () => {
+  let state = createInitialSaveState(1000);
+  state.cash = 1000;
+  state.taxOwed = 200;
+  state.taxCycleSeconds = TAX_PENALTY_SECONDS + 5;
+
+  const overdue = getTaxStatus(state);
+  assert.equal(overdue.status, 'overdue');
+  assert.equal(overdue.multiplier, 0.85);
+  assert.equal(overdue.foreclosed, false);
+  assert.equal(getGlobalCashMultiplier(state), 0.85);
+
+  const paid = payFactoryTax(state);
+  assert.equal(paid.fullyPaid, true);
+  assert.equal(paid.paidAmount, 200);
+  assert.equal(paid.next.cash, 800);
+  assert.equal(paid.next.taxOwed, 0);
+  assert.equal(paid.next.taxPaidCount, 1);
+
+  const clean = getTaxStatus(paid.next);
+  assert.equal(clean.status, 'clean');
+  assert.equal(clean.multiplier, 1.1);
+
+  // 30 days online unpaid triggers foreclosure reset
+  state.taxCycleSeconds = TAX_FORECLOSURE_SECONDS + 10;
+  state.stations.quarry.level = 55;
+  state.rubies = 2;
+  const foreclosedStatus = getTaxStatus(state);
+  assert.equal(foreclosedStatus.foreclosed, true);
+  const wiped = performTaxForeclosureReset(state, 5000);
+  assert.equal(wiped.stations.quarry.level, 1);
+  assert.equal(wiped.cash, 0);
+  assert.equal(wiped.rubies, 2);
 });
 
 test('offline earnings require >15s away and scale with unlocked stations', () => {
@@ -109,7 +232,7 @@ test('offline earnings require >15s away and scale with unlocked stations', () =
   assert.equal(away.secondsAway, 120);
 });
 
-test('prestige grants stars and 0.030 Ruby while keeping rubyUpgrades across reset', () => {
+test('prestige is the ONLY source of rubies (+0.030) while keeping rubyUpgrades across reset', () => {
   const state = createInitialSaveState(1000);
   state.lifetimeCash = 400_000;
   state.rubyUpgrades = ['cheat_x10_profit'];
@@ -120,44 +243,49 @@ test('prestige grants stars and 0.030 Ruby while keeping rubyUpgrades across res
   assert.equal(next.cash, 0);
   assert.equal(next.stations.quarry.level, 1);
   assert.equal(next.gems, 20);
-  assert.equal(next.rubies, 0.03);
+  assert.equal(next.rubies, PRESTIGE_RUBY_REWARD);
   assert.equal(formatRubies(next.rubies), '0.030');
   assert.deepEqual(next.rubyUpgrades, ['cheat_x10_profit']);
   assert.ok(getTycoonRank(next).tier >= 0);
+
+  // Strictly NO free rubies from drones, lucky crates, quests, or events!
+  assert.equal(calcDroneReward(state).rubies, 0);
+  for (const roll of [0.05, 0.4, 0.65, 0.8, 0.95]) {
+    const crate = openLuckyCrate(createInitialSaveState(1000), 1000, roll);
+    assert.ok(crate);
+    assert.equal(crate.next.rubies, 0);
+  }
+  for (const q of QUESTS) {
+    assert.equal('rewardRubies' in q, false);
+  }
+  const ev = rollFactoryLiveEvent(1000, 0.1);
+  assert.equal(ev.kind, 'xmas_gifts');
 });
 
-test('Ruby cheat upgrades multiply global profit, speed, and auto-upgrade', () => {
+test('Rebalanced Ruby cheats are pricier and give moderate bonuses', () => {
   let state = createInitialSaveState(1000);
   assert.equal(getGlobalCashMultiplier(state), 1);
+
+  assert.equal(RUBY_CHEATS.length, 6);
+  assert.ok(RUBY_CHEATS[0].rubyCost >= 10);
+  assert.ok(RUBY_CHEATS[RUBY_CHEATS.length - 1].rubyCost >= 50);
 
   state = {
     ...state,
     cash: 500,
-    rubyUpgrades: ['cheat_x10_profit', 'cheat_turbo_speed', 'cheat_auto_upgrader'],
+    rubyUpgrades: ['cheat_x10_profit', 'cheat_turbo_speed', 'cheat_auto_upgrader', 'cheat_perm_fever'],
   };
-  assert.equal(getGlobalCashMultiplier(state), 10);
+  assert.equal(getGlobalCashMultiplier(state), 1.5);
 
   const baseCycle = getStationEffectiveCycleSeconds(STATIONS[0], state.stations.quarry);
   const turboCycle = getStationEffectiveCycleSeconds(STATIONS[0], state.stations.quarry, state);
-  assert.ok(turboCycle < baseCycle * 0.4);
+  assert.ok(Math.abs(turboCycle - baseCycle / 1.25) < 0.02);
+
+  assert.equal(getFeverDurationSeconds(state), 26);
 
   const autoRes = applyAutoUpgradeTick(state);
   assert.ok(autoRes.upgradedStationId !== null);
   assert.ok(autoRes.next.cash < 500);
-  assert.equal(RUBY_CHEATS.length, 6);
-});
-
-test('drone and lucky crate can award rare Rubies', () => {
-  const base = createInitialSaveState(1000);
-  const luckyDrone = calcDroneReward(base, 0.05);
-  assert.equal(luckyDrone.rubies, 1);
-  const normalDrone = calcDroneReward(base, 0.9);
-  assert.equal(normalDrone.rubies, 0);
-
-  const rubyCrate = openLuckyCrate(base, 1000, 0.65);
-  assert.ok(rubyCrate);
-  assert.equal(rubyCrate.kind, 'ruby');
-  assert.equal(rubyCrate.next.rubies, 1);
 });
 
 test('Mega Fever charges to 100 and multiplies global cash by 5x', () => {
